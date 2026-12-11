@@ -24,6 +24,7 @@ concurrency:
 jobs:
   # Single deploy job since we're just deploying
   deploy:
+    if: ${{ github.ref == 'refs/heads/main' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -43,3 +44,63 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify-release-signing:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      ALIAS: ${{ secrets.ALIAS }}
+      KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+      STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+      STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+      SIGNING_KEY_PATH: ${{ github.workspace }}/app/keystore.jks
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Validate inputs without printing them
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          names = ['SIGNING_KEY', 'ALIAS', 'KEY_STORE_PASSWORD', 'KEY_PASSWORD',
+                   'GOOGLE_SERVICES_JSON', 'GOOGLE_WEB_CLIENT_ID', 'STRAVA_CLIENT_ID',
+                   'STRAVA_CLIENT_SECRET']
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing:
+              sys.exit('Missing required inputs: ' + ', '.join(missing))
+          try:
+              json.loads(os.environ['GOOGLE_SERVICES_JSON'])
+          except ValueError:
+              sys.exit('Firebase configuration is not valid JSON')
+          PY
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$SIGNING_KEY_PATH"
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+      - name: Build signed APK without publishing
+        run: chmod +x gradlew && ./gradlew :app:assembleRelease --console=plain
+      - name: Check signer and secret exclusion
+        run: |
+          python3 - <<'PY'
+          import glob, os, subprocess, sys, zipfile
+          apk = 'app/build/outputs/apk/release/app-release.apk'
+          signer = sorted(glob.glob(os.environ['ANDROID_HOME'] + '/build-tools/*/apksigner'))[-1]
+          result = subprocess.run([signer, 'verify', '--print-certs', apk], capture_output=True, text=True)
+          if result.returncode:
+              sys.exit('APK signature verification failed')
+          expected = '55c3730a4573605e0115cd818e4c59ca1954fc1f1ec78d82f4a5728706d5b7f1'
+          if 'Signer #1 certificate SHA-256 digest: ' + expected not in result.stdout:
+              sys.exit('APK signer does not match the existing GitHub release')
+          secret = os.environ['STRAVA_CLIENT_SECRET'].encode()
+          with zipfile.ZipFile(apk) as archive:
+              if any(secret in archive.read(name) for name in archive.namelist()):
+                  sys.exit('Strava secret detected in APK')
+          print('Signed APK matches the GitHub release certificate and does not contain the configured Strava secret.')
+          PY
