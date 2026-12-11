@@ -7,22 +7,6 @@ import retrofit2.http.*
 
 interface StravaApi {
 
-  @POST("https://www.strava.com/oauth/token")
-  suspend fun getAccessToken(
-    @Query("client_id") clientId: Int,
-    @Query("client_secret") clientSecret: String,
-    @Query("code") code: String,
-    @Query("grant_type") grantType: String = "authorization_code"
-  ): TokenResponse
-
-  @POST("https://www.strava.com/oauth/token")
-  suspend fun refreshAccessToken(
-    @Query("client_id") clientId: Int,
-    @Query("client_secret") clientSecret: String,
-    @Query("refresh_token") refreshToken: String,
-    @Query("grant_type") grantType: String = "refresh_token"
-  ): TokenResponse
-
   @Multipart
   @POST("https://www.strava.com/api/v3/uploads")
   suspend fun uploadActivity(

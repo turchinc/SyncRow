@@ -38,14 +38,14 @@ tasks.named("preBuild") {
 
 android {
     namespace = "com.syncrow"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.syncrow"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 9
-        versionName = "0.9"
+        targetSdk = 36
+        versionCode = 10
+        versionName = "0.9.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -56,15 +56,11 @@ android {
         val stravaId = localProperties.getProperty("strava_client_id") 
             ?: System.getenv("STRAVA_CLIENT_ID") 
             ?: ""
-        val stravaSecret = localProperties.getProperty("strava_client_secret") 
-            ?: System.getenv("STRAVA_CLIENT_SECRET") 
-            ?: ""
         val googleClientId = localProperties.getProperty("google_web_client_id") 
             ?: System.getenv("GOOGLE_WEB_CLIENT_ID") 
             ?: ""
 
         buildConfigField("String", "STRAVA_CLIENT_ID", "\"$stravaId\"")
-        buildConfigField("String", "STRAVA_CLIENT_SECRET", "\"$stravaSecret\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleClientId\"")
     }
 
@@ -173,6 +169,7 @@ dependencies {
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("com.google.firebase:firebase-firestore-ktx")
     implementation("com.google.firebase:firebase-analytics-ktx")
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.android.gms:play-services-auth:21.2.0")
 
     // Testing

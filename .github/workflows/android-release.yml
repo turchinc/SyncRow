@@ -4,6 +4,10 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-release-apk:
@@ -29,10 +33,21 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Decode Keystore
-        if: env.SIGNING_KEY != ''
+      - name: Check release signing configuration
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
-          echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > app/keystore.jks
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET GOOGLE_WEB_CLIENT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "Error: $name is not configured." >&2
+              exit 1
+            fi
+          done
+      - name: Decode Keystore
+        run: |
+          printf '%s' "$SIGNING_KEY" | base64 --decode > app/keystore.jks
       - name: Create google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -65,13 +80,55 @@ jobs:
         run: ./gradlew assembleRelease
         env:
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
-          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           SIGNING_KEY_PATH: ${{ github.workspace }}/app/keystore.jks
           ALIAS: ${{ secrets.ALIAS }}
           KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: Verify APK signing and secret exclusion
+        env:
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import glob
+          import os
+          import re
+          import subprocess
+          import sys
+          import zipfile
+
+          apk = "app/build/outputs/apk/release/app-release.apk"
+          signers = glob.glob(os.path.join(os.environ["ANDROID_HOME"], "build-tools", "36.0.0", "apksigner"))
+          if len(signers) != 1:
+              sys.exit("Android build-tools 36.0.0 apksigner is unavailable")
+          result = subprocess.run(
+              [signers[0], "verify", "--verbose", "--print-certs", apk],
+              capture_output=True, text=True
+          )
+          if result.returncode:
+              sys.exit("APK signature verification failed")
+          matches = re.findall(r"certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", result.stdout)
+          expected = "55c3730a4573605e0115cd818e4c59ca1954fc1f1ec78d82f4a5728706d5b7f1"
+          if len(matches) != 1 or matches[0].lower() != expected:
+              sys.exit("APK signer could not be verified against the existing GitHub release")
+          secret = os.environ["STRAVA_CLIENT_SECRET"].encode()
+          if len(secret) < 8:
+              sys.exit("Strava secret is missing or unexpectedly short")
+          with zipfile.ZipFile(apk) as archive:
+              if any(secret in archive.read(name) for name in archive.namelist()):
+                  sys.exit("Strava secret detected in the APK")
+          print("APK signature matches the existing GitHub release; configured Strava secret is absent.")
+          PY
+      - name: Verify release tag matches APK version
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          version="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+          if [ -z "$version" ] || [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "Release tag does not match APK version." >&2
+            exit 1
+          fi
       - name: Create GitHub Release with APK
+        if: ${{ github.event_name == 'push' }}
         uses: softprops/action-gh-release@v1
         with:
           files: app/build/outputs/apk/release/app-release.apk
@@ -79,10 +136,11 @@ jobs:
           draft: false
           prerelease: false
         env:
-          GITHUB_TOKEN: ${{ secrets.SYNCROW_PAT_WITH_REPO_SCOPE  }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   deploy-to-play-store:
     name: Deploy AAB to Google Play
+    if: ${{ false }}
     runs-on: ubuntu-latest
     needs: build-and-release-apk
     env:
@@ -103,17 +161,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Decode Keystore
-        if: env.SIGNING_KEY != ''
+      - name: Check release signing and Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
-          echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > app/keystore.jks
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD GOOGLE_SERVICES_JSON STRAVA_CLIENT_ID GOOGLE_WEB_CLIENT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "Error: $name is not configured." >&2
+              exit 1
+            fi
+          done
+      - name: Decode Keystore
+        run: |
+          printf '%s' "$SIGNING_KEY" | base64 --decode > app/keystore.jks
       - name: Create google-services.json
-        run: echo '${{ secrets.GOOGLE_SERVICES_JSON }}' > app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
       - name: Build AAB with Gradle
         run: ./gradlew bundleRelease
         env:
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
-          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           SIGNING_KEY_PATH: ${{ github.workspace }}/app/keystore.jks
           ALIAS: ${{ secrets.ALIAS }}
