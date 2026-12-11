@@ -3,6 +3,8 @@ package com.syncrow.util
 import com.syncrow.data.db.MetricPoint
 import com.syncrow.data.db.WorkoutSplit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TcxLapTest {
@@ -10,6 +12,16 @@ class TcxLapTest {
 
   private fun split(index: Int, start: Long, end: Long) =
     WorkoutSplit(0, 1, index, start, end, 0, 0, 0, 0, 0, 0)
+
+  @Test
+  fun restoredOrIncompleteSplitTimesFallBackToWorkoutLap() {
+    val restored = listOf(split(1, 0, 0), split(2, 0, 0))
+    assertFalse(hasExportableSplitTimes(restored))
+    assertFalse(hasExportableSplitTimes(listOf(split(1, 1000, 2000), restored[0])))
+    assertFalse(hasExportableSplitTimes(listOf(split(1, 2000, 1000))))
+    assertFalse(hasExportableSplitTimes(emptyList()))
+    assertTrue(hasExportableSplitTimes(listOf(split(1, 1000, 2000), split(2, 2000, 2000))))
+  }
 
   @Test
   fun assignsEveryPointOnceAcrossBoundariesGapsAndEmptyLaps() {
