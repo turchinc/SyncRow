@@ -75,6 +75,24 @@ the repository or Android APK. Firebase Auth and limited-use App Check tokens ar
 before the backend exchanges or refreshes a Strava token. A separate EU Firestore database
 holds rate limits.
 
+For the GitHub APK, Firebase App Check must be registered for Android package
+`com.syncrow` in project `syncrowing-7d92f`, app ID
+`1:961358593357:android:a024f50da30f03095c4b04`. The backend's `FIREBASE_APP_ID`
+must match this app and `FIREBASE_PROJECT_ID` must identify that Firebase project.
+The release signing certificate's SHA-256 fingerprint is
+`55c3730a4573605e0115cd818e4c59ca1954fc1f1ec78d82f4a5728706d5b7f1` and must be
+registered for the Firebase app. The Android `google-services.json` used in the build
+must also identify that app.
+
+The deployed App Check Play Integrity configuration allows unrecognized app versions
+(for off-Play installation), does not require Play licensing, and requires
+`MEETS_DEVICE_INTEGRITY`. Do not change these settings without evaluating GitHub
+distribution and security together. Devices that cannot meet device integrity, including
+many emulators and modified or uncertified devices, cannot use the Strava token backend.
+A release-signed APK connected successfully on one physical off-Play device; this does not
+establish that every device will pass, or that a future Play-distributed APK's signing
+certificate and Play Console linkage are configured.
+
 To redeploy the existing configured function from the repository root with an appropriately
 authorized Google Cloud account, run:
 
