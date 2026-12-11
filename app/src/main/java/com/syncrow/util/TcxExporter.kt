@@ -50,6 +50,7 @@ class TcxExporter(private val context: Context) {
     points: List<MetricPoint>,
     splits: List<WorkoutSplit> = emptyList()
   ): String {
+    val exportPoints = sanitizeTrackDistances(points, workout.totalDistanceMeters)
     val isoFormat =
       SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
         timeZone = TimeZone.getTimeZone("UTC")
@@ -78,39 +79,39 @@ class TcxExporter(private val context: Context) {
 
       serializer.tag("Id", startTimeStr)
 
-      if (splits.isNotEmpty()) {
-        // Generate a Lap for each split
-        splits.forEach { split ->
-          val splitPoints =
-            points.filter { it.timestamp >= split.startTime && it.timestamp <= split.endTime }
+      var lastExportedDistance = 0
+      fun writePoint(point: MetricPoint) {
+        lastExportedDistance = maxOf(lastExportedDistance, point.distance)
+        writeTrackpoint(serializer, point.copy(distance = lastExportedDistance), isoFormat)
+      }
+
+      if (hasExportableSplitTimes(splits)) {
+        val orderedSplits = splits.sortedBy { it.startTime }
+        val lapPoints = partitionPointsIntoLaps(exportPoints, orderedSplits)
+        orderedSplits.forEachIndexed { index, split ->
+          val splitPoints = lapPoints[index]
+          serializer.startTag(null, "Lap")
+          val startTime =
+            minOf(split.startTime, splitPoints.firstOrNull()?.timestamp ?: split.startTime)
+          serializer.attribute(null, "StartTime", isoFormat.format(Date(startTime)))
+
+          serializer.tag("TotalTimeSeconds", split.durationSeconds.toString())
+          serializer.tag("DistanceMeters", split.distanceMeters.toString())
+          if (split.avgHeartRate > 0) {
+            serializer.startTag(null, "AverageHeartRateBpm")
+            serializer.tag("Value", split.avgHeartRate.toString())
+            serializer.endTag(null, "AverageHeartRateBpm")
+          }
+          serializer.tag("Intensity", "Active")
+          serializer.tag("TriggerMethod", "Manual")
 
           if (splitPoints.isNotEmpty()) {
-            serializer.startTag(null, "Lap")
-            serializer.attribute(null, "StartTime", isoFormat.format(Date(split.startTime)))
-
-            serializer.tag("TotalTimeSeconds", split.durationSeconds.toString())
-            serializer.tag("DistanceMeters", split.distanceMeters.toString())
-            // Use split average heart rate if available
-            if (split.avgHeartRate > 0) {
-              serializer.startTag(null, "AverageHeartRateBpm")
-              serializer.tag("Value", split.avgHeartRate.toString())
-              serializer.endTag(null, "AverageHeartRateBpm")
-            }
-            serializer.tag("Intensity", "Active")
-            serializer.tag("TriggerMethod", "Manual")
-
             serializer.startTag(null, "Track")
-            splitPoints.forEach { point -> writeTrackpoint(serializer, point, isoFormat) }
+            splitPoints.forEach { point -> writePoint(point) }
             serializer.endTag(null, "Track")
-            serializer.endTag(null, "Lap")
           }
+          serializer.endTag(null, "Lap")
         }
-
-        // Handle any remaining time/distance after the last split as a final Lap?
-        // For "Just Row" usually the last split ends at stop.
-        // If there are points after the last split, we could add them.
-        // Assuming splits cover the whole session for now if present.
-
       } else {
         // Fallback: Single Lap
         serializer.startTag(null, "Lap")
@@ -121,9 +122,11 @@ class TcxExporter(private val context: Context) {
         serializer.tag("Intensity", "Active")
         serializer.tag("TriggerMethod", "Manual")
 
-        serializer.startTag(null, "Track")
-        points.forEach { point -> writeTrackpoint(serializer, point, isoFormat) }
-        serializer.endTag(null, "Track")
+        if (exportPoints.isNotEmpty()) {
+          serializer.startTag(null, "Track")
+          exportPoints.forEach { point -> writePoint(point) }
+          serializer.endTag(null, "Track")
+        }
         serializer.endTag(null, "Lap")
       }
 
@@ -174,4 +177,62 @@ class TcxExporter(private val context: Context) {
     text(text)
     endTag(null, name)
   }
+}
+
+internal fun hasExportableSplitTimes(splits: List<WorkoutSplit>): Boolean =
+  splits.isNotEmpty() && splits.all { it.startTime > 0L && it.endTime >= it.startTime }
+
+internal fun partitionPointsIntoLaps(
+  points: List<MetricPoint>,
+  splits: List<WorkoutSplit>
+): List<List<MetricPoint>> {
+  require(splits.isNotEmpty())
+  val laps = List(splits.size) { mutableListOf<MetricPoint>() }
+  var lap = 0
+  for (point in points.sortedBy { it.timestamp }) {
+    while (lap < splits.lastIndex && point.timestamp > splits[lap].endTime) {
+      lap++
+    }
+    laps[lap].add(point)
+  }
+  return laps
+}
+
+internal fun sanitizeTrackDistances(
+  points: List<MetricPoint>,
+  totalDistance: Int
+): List<MetricPoint> {
+  var lastDistance = 0
+  var lastAccepted: MetricPoint? = null
+  val upperBound = totalDistance.coerceAtLeast(0)
+  return points.mapIndexed { index, point ->
+    val previous = lastAccepted
+    val next = points.getOrNull(index + 1)
+    val spike =
+      previous != null &&
+        next != null &&
+        next.distance >= 0 &&
+        previous.timestamp < point.timestamp &&
+        point.timestamp < next.timestamp &&
+        implausibleDistanceChange(previous, point) &&
+        implausibleDistanceChange(next, point)
+    // Cumulative distance cannot decrease or exceed the saved workout total.
+    if (!spike && point.distance in lastDistance..upperBound) {
+      lastDistance = point.distance
+      lastAccepted = point
+      point
+    } else {
+      point.copy(distance = lastDistance)
+    }
+  }
+}
+
+private fun implausibleDistanceChange(from: MetricPoint, peak: MetricPoint): Boolean {
+  val elapsedMillis =
+    if (from.timestamp < peak.timestamp) peak.timestamp - from.timestamp
+    else from.timestamp - peak.timestamp
+  if (elapsedMillis <= 0) return false
+  val rise = peak.distance.toLong() - from.distance.toLong()
+  // Require a large excursion in both directions, with generous time and distance allowances.
+  return rise > 50.0 + elapsedMillis * 0.02
 }
