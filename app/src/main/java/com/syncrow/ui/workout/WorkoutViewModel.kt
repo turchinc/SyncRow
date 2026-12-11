@@ -701,6 +701,7 @@ class WorkoutViewModel(
         _sessionState.value = SessionState.ROWING
         startTimer()
         startMetricsCollection()
+        startRecording()
       }
     }
   }

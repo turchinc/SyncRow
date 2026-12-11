@@ -4,14 +4,15 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
@@ -42,12 +43,7 @@ class MainActivity : AppCompatActivity() {
       val context = LocalContext.current
       val permissionsToRequest =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          arrayOf(
-            Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.BLUETOOTH_CONNECT,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-          )
+          arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         } else {
           arrayOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -107,7 +103,9 @@ class MainActivity : AppCompatActivity() {
             }
           }
 
-          SyncRowNavGraph(viewModel = viewModel, onQuit = { finish() })
+          Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+            SyncRowNavGraph(viewModel = viewModel, onQuit = { finish() })
+          }
         }
       }
     }
@@ -125,8 +123,6 @@ class MainActivity : AppCompatActivity() {
       // Handle file URIs (for shared training plans)
       if (intent.action == Intent.ACTION_VIEW && intent.data != null) {
         val uri = intent.data
-        Log.d("SyncRow", "Received Intent URI: $uri")
-
         // Check if it's a Strava auth callback
         if (
           (uri?.scheme == "syncrow" && uri.host == "strava-auth") ||
@@ -134,7 +130,6 @@ class MainActivity : AppCompatActivity() {
         ) {
           val code = uri.getQueryParameter("code")
           if (code != null) {
-            Log.d("SyncRow", "Found Auth Code: $code")
             if (::viewModel.isInitialized) {
               viewModel.completeStravaAuth(code)
             }
@@ -142,7 +137,6 @@ class MainActivity : AppCompatActivity() {
         }
         // Check if it's a training plan file
         else if (uri != null) {
-          Log.d("SyncRow", "Attempting to import training plan from: $uri")
           if (::viewModel.isInitialized) {
             viewModel.importTrainingPlanFromUri(uri)
           }
@@ -151,14 +145,12 @@ class MainActivity : AppCompatActivity() {
       // Legacy handling for data URIs without ACTION_VIEW
       else if (intent.data != null) {
         val uri = intent.data
-        Log.d("SyncRow", "Received Intent URI: $uri")
         if (
           (uri?.scheme == "syncrow" && uri.host == "strava-auth") ||
             (uri?.scheme == "http" && uri.host == "localhost")
         ) {
           val code = uri.getQueryParameter("code")
           if (code != null) {
-            Log.d("SyncRow", "Found Auth Code: $code")
             if (::viewModel.isInitialized) {
               viewModel.completeStravaAuth(code)
             }

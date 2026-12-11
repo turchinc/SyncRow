@@ -8,6 +8,8 @@ on:
 jobs:
   build-and-release-apk:
     name: Build and Release APK to GitHub
+    # Keep releases disabled until the secure Strava flow is verified end to end.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     env:
       SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
@@ -29,10 +31,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Decode Keystore
-        if: env.SIGNING_KEY != ''
+      - name: Check release signing configuration
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
-          echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > app/keystore.jks
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD STRAVA_CLIENT_ID GOOGLE_WEB_CLIENT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "Error: $name is not configured." >&2
+              exit 1
+            fi
+          done
+      - name: Decode Keystore
+        run: |
+          printf '%s' "$SIGNING_KEY" | base64 --decode > app/keystore.jks
       - name: Create google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -65,7 +77,6 @@ jobs:
         run: ./gradlew assembleRelease
         env:
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
-          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           SIGNING_KEY_PATH: ${{ github.workspace }}/app/keystore.jks
           ALIAS: ${{ secrets.ALIAS }}
@@ -103,17 +114,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Decode Keystore
-        if: env.SIGNING_KEY != ''
+      - name: Check release signing and Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
-          echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > app/keystore.jks
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD GOOGLE_SERVICES_JSON STRAVA_CLIENT_ID GOOGLE_WEB_CLIENT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "Error: $name is not configured." >&2
+              exit 1
+            fi
+          done
+      - name: Decode Keystore
+        run: |
+          printf '%s' "$SIGNING_KEY" | base64 --decode > app/keystore.jks
       - name: Create google-services.json
-        run: echo '${{ secrets.GOOGLE_SERVICES_JSON }}' > app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
       - name: Build AAB with Gradle
         run: ./gradlew bundleRelease
         env:
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
-          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           SIGNING_KEY_PATH: ${{ github.workspace }}/app/keystore.jks
           ALIAS: ${{ secrets.ALIAS }}

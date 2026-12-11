@@ -9,6 +9,8 @@ We have successfully implemented:
 - **Full Strava Integration**: Seamless OAuth2 flow with custom URI redirects (`syncrow://strava-auth`). Workouts are uploaded as `VirtualRow` activities including Watts, SPM, and HR data.
 - **Robust Hardware HAL**: Production-ready FTMS and HRM support via RxAndroidBle, with smart smoothing for Power, Pace, and Heart Rate (handling sensor dropouts).
 - **Workout History & Management**: Full local database history with detailed summary views, multi-delete selection mode, and TCX export capability.
+- **TCX Distance Protection**: Exports and Strava uploads suppress decreases, above-total readings, and isolated extreme spikes; stored measurements are not changed.
+- **TCX Laps**: Split exports retain empty laps and include each recorded point once, assigning points outside split intervals to an adjacent lap.
 - **User-Centric Homepage**: The project homepage has been overhauled with a modern design, screenshot carousel, and user-focused feature descriptions across all supported languages.
 
 ## 3. System Architecture
@@ -53,3 +55,35 @@ See [STATUS.md](./STATUS.md) for the detailed implementation checklist.
 SyncRow is licensed under the Business Source License 1.1.
 Forks may not be distributed via public application stores
 prior to 2029-02-04 without written permission.
+
+## 7. Google Play release preparation
+
+The app targets Android 16 (API 36). Strava token exchange and refresh use a hosted backend;
+new builds do not embed the client secret. Automated releases remain disabled until
+the integration and Play Console requirements are verified.
+
+### Strava token backend
+
+The backend source and pinned Node.js dependencies are in `backend/strava`. It is deployed
+manually as the second-generation Cloud Run function `strava-token` in the `syncrow-app`
+project, region `europe-west3`. No workflow currently deploys the backend. Run its tests
+with `node --test backend/strava/handler.test.js`.
+
+The deployed function uses a dedicated service account and injects `STRAVA_CLIENT_SECRET`
+from the `syncrow-strava-client-secret` Secret Manager secret. The secret value is not in
+the repository or Android APK. Firebase Auth and limited-use App Check tokens are verified
+before the backend exchanges or refreshes a Strava token. A separate EU Firestore database
+holds rate limits.
+
+To redeploy the existing configured function from the repository root with an appropriately
+authorized Google Cloud account, run:
+
+```powershell
+gcloud functions deploy strava-token --gen2 --project=syncrow-app --region=europe-west3 --runtime=nodejs22 --entry-point=stravaToken --source=backend\strava
+```
+
+This updates the existing function, whose environment variables, secret binding, service
+account, IAM roles and rate-limit database must already be configured. Do not pass the
+secret value on the command line or commit it. The Android release workflow is separate
+and remains disabled. Do not rotate the Strava secret until the migration of older
+installed releases has been planned.

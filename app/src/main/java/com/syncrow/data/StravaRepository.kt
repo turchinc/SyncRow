@@ -2,8 +2,13 @@ package com.syncrow.data
 
 import android.content.Context
 import android.util.Log
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.auth.FirebaseAuth
 import com.syncrow.BuildConfig
 import com.syncrow.data.api.StravaApi
+import com.syncrow.data.api.StravaAuthApi
+import com.syncrow.data.api.StravaTokenRequest
+import com.syncrow.data.api.TokenResponse
 import com.syncrow.data.db.MetricPoint
 import com.syncrow.data.db.User
 import com.syncrow.data.db.UserDao
@@ -12,6 +17,9 @@ import com.syncrow.data.db.WorkoutDao
 import com.syncrow.data.db.WorkoutSplit
 import com.syncrow.util.TcxExporter
 import java.io.File
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -21,23 +29,39 @@ import retrofit2.HttpException
 class StravaRepository(
   private val context: Context,
   private val stravaApi: StravaApi,
+  private val stravaAuthApi: StravaAuthApi,
   private val userDao: UserDao,
   private val workoutDao: WorkoutDao
 ) {
 
   private val clientId = BuildConfig.STRAVA_CLIENT_ID
-  private val clientSecret = BuildConfig.STRAVA_CLIENT_SECRET
+  private val tokenMutex = Mutex()
+
+  private suspend fun exchangeToken(grantType: String, token: String): TokenResponse {
+    val auth = FirebaseAuth.getInstance()
+    val firebaseUser =
+      auth.currentUser
+        ?: auth.signInAnonymously().await().user
+        ?: throw IllegalStateException("Firebase authentication failed")
+    val idToken =
+      firebaseUser.getIdToken(false).await().token
+        ?: throw IllegalStateException("Firebase ID token unavailable")
+    val appCheckToken = FirebaseAppCheck.getInstance().getLimitedUseAppCheckToken().await().token
+    return stravaAuthApi.exchange(
+      "Bearer $idToken",
+      appCheckToken,
+      StravaTokenRequest(grantType, token)
+    )
+  }
 
   suspend fun connect(code: String, user: User) {
-    if (clientId.isBlank() || clientSecret.isBlank()) {
-      Log.e("StravaRepository", "Strava credentials missing in BuildConfig")
+    if (clientId.isBlank()) {
+      Log.e("StravaRepository", "Strava client ID missing in BuildConfig")
       throw IllegalStateException("Strava credentials not configured")
     }
 
     try {
-      val id =
-        clientId.toIntOrNull() ?: throw IllegalStateException("Invalid Strava Client ID: $clientId")
-      val response = stravaApi.getAccessToken(id, clientSecret, code)
+      val response = exchangeToken("authorization_code", code)
       val updatedUser =
         user.copy(
           stravaToken = response.accessToken,
@@ -52,32 +76,31 @@ class StravaRepository(
     }
   }
 
-  suspend fun getValidToken(user: User): String? {
-    val expiresAt = user.stravaTokenExpiresAt ?: return null
-    val refreshToken = user.stravaRefreshToken ?: return null
+  suspend fun getValidToken(user: User): String? =
+    tokenMutex.withLock {
+      val current = userDao.getUserById(user.id) ?: return@withLock null
+      val expiresAt = current.stravaTokenExpiresAt ?: return@withLock null
+      val refreshToken = current.stravaRefreshToken ?: return@withLock null
 
-    // Refresh if expiring in less than 10 minutes
-    if (System.currentTimeMillis() / 1000 > expiresAt - 600) {
-      if (clientId.isBlank()) return null
-      val id = clientId.toIntOrNull() ?: return null
-
-      return try {
-        val response = stravaApi.refreshAccessToken(id, clientSecret, refreshToken)
-        val updatedUser =
-          user.copy(
-            stravaToken = response.accessToken,
-            stravaRefreshToken = response.refreshToken,
-            stravaTokenExpiresAt = response.expiresAt
-          )
-        userDao.updateUser(updatedUser)
-        response.accessToken
-      } catch (e: Exception) {
-        Log.e("StravaRepository", "Error refreshing token", e)
-        null
+      // Refresh if expiring in less than 10 minutes
+      if (System.currentTimeMillis() / 1000 > expiresAt - 600) {
+        return@withLock try {
+          val response = exchangeToken("refresh_token", refreshToken)
+          val updatedUser =
+            current.copy(
+              stravaToken = response.accessToken,
+              stravaRefreshToken = response.refreshToken,
+              stravaTokenExpiresAt = response.expiresAt
+            )
+          userDao.updateUser(updatedUser)
+          response.accessToken
+        } catch (e: Exception) {
+          Log.e("StravaRepository", "Error refreshing token", e)
+          null
+        }
       }
+      current.stravaToken
     }
-    return user.stravaToken
-  }
 
   suspend fun uploadWorkout(
     workout: Workout,
