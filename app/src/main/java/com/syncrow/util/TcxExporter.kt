@@ -85,7 +85,7 @@ class TcxExporter(private val context: Context) {
         writeTrackpoint(serializer, point.copy(distance = lastExportedDistance), isoFormat)
       }
 
-      if (splits.isNotEmpty()) {
+      if (hasExportableSplitTimes(splits)) {
         val orderedSplits = splits.sortedBy { it.startTime }
         val lapPoints = partitionPointsIntoLaps(exportPoints, orderedSplits)
         orderedSplits.forEachIndexed { index, split ->
@@ -122,9 +122,11 @@ class TcxExporter(private val context: Context) {
         serializer.tag("Intensity", "Active")
         serializer.tag("TriggerMethod", "Manual")
 
-        serializer.startTag(null, "Track")
-        exportPoints.forEach { point -> writePoint(point) }
-        serializer.endTag(null, "Track")
+        if (exportPoints.isNotEmpty()) {
+          serializer.startTag(null, "Track")
+          exportPoints.forEach { point -> writePoint(point) }
+          serializer.endTag(null, "Track")
+        }
         serializer.endTag(null, "Lap")
       }
 
@@ -176,6 +178,9 @@ class TcxExporter(private val context: Context) {
     endTag(null, name)
   }
 }
+
+internal fun hasExportableSplitTimes(splits: List<WorkoutSplit>): Boolean =
+  splits.isNotEmpty() && splits.all { it.startTime > 0L && it.endTime >= it.startTime }
 
 internal fun partitionPointsIntoLaps(
   points: List<MetricPoint>,

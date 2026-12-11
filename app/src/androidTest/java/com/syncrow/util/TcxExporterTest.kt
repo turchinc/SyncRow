@@ -29,8 +29,8 @@ class TcxExporterTest {
           heartRate = 140
         )
       }
-    val workout = Workout(userId = 1, startTime = 0, totalDistanceMeters = 5005)
-    val splits = listOf(split(1, 0, 2000, 0), split(2, 2000, 4000, 5005))
+    val workout = Workout(userId = 1, startTime = 1000, totalDistanceMeters = 5005)
+    val splits = listOf(split(1, 1000, 2000, 0), split(2, 2000, 4000, 5005))
     val exporter = TcxExporter(ApplicationProvider.getApplicationContext())
 
     assertEquals(listOf(0, 0, 0, 10, 5005), trackDistances(exporter.generateTcx(workout, points)))
@@ -38,6 +38,42 @@ class TcxExporterTest {
       listOf(0, 0, 0, 10, 5005),
       trackDistances(exporter.generateTcx(workout, points, splits))
     )
+  }
+
+  @Test
+  fun restoredWorkoutUsesItsOwnStartAndTotalsInsteadOfUnknownSplitTimes() {
+    val workout =
+      Workout(
+        userId = 1,
+        startTime = 1_700_000_000_000L,
+        totalDistanceMeters = 5005,
+        totalSeconds = 1394
+      )
+    val splits = listOf(split(1, 0, 0, 2500), split(2, 0, 0, 2505))
+    val tcx =
+      TcxExporter(ApplicationProvider.getApplicationContext())
+        .generateTcx(workout, emptyList(), splits)
+    val parser = Xml.newPullParser()
+    parser.setInput(StringReader(tcx))
+    var laps = 0
+    val values = mutableMapOf<String, String>()
+    while (parser.next() != XmlPullParser.END_DOCUMENT) {
+      if (parser.eventType == XmlPullParser.START_TAG) {
+        when (parser.name) {
+          "Lap" -> {
+            laps++
+            values["StartTime"] = parser.getAttributeValue(null, "StartTime")
+          }
+          "TotalTimeSeconds",
+          "DistanceMeters" -> values[parser.name] = parser.nextText()
+          "Track" -> throw AssertionError("Restored workout must not contain an empty track")
+        }
+      }
+    }
+    assertEquals(1, laps)
+    assertEquals("2023-11-14T22:13:20Z", values["StartTime"])
+    assertEquals("1394", values["TotalTimeSeconds"])
+    assertEquals("5005", values["DistanceMeters"])
   }
 
   @Test

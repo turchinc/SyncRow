@@ -10,7 +10,7 @@ We have successfully implemented:
 - **Robust Hardware HAL**: Production-ready FTMS and HRM support via RxAndroidBle, with smart smoothing for Power, Pace, and Heart Rate (handling sensor dropouts).
 - **Workout History & Management**: Full local database history with detailed summary views, multi-delete selection mode, and TCX export capability.
 - **TCX Distance Protection**: Exports and Strava uploads suppress decreases, above-total readings, and isolated extreme spikes; stored measurements are not changed.
-- **TCX Laps**: Split exports retain empty laps and include each recorded point once, assigning points outside split intervals to an adjacent lap.
+- **TCX Laps**: When split timestamps are available, exports retain empty laps and include each recorded point once, assigning points outside split intervals to an adjacent lap. Otherwise, exports use one workout-level lap.
 - **User-Centric Homepage**: The project homepage has been overhauled with a modern design, screenshot carousel, and user-focused feature descriptions across all supported languages.
 
 ## 3. System Architecture
