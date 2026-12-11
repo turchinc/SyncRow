@@ -59,8 +59,12 @@ prior to 2029-02-04 without written permission.
 ## 7. Google Play release preparation
 
 The app targets Android 16 (API 36). Strava token exchange and refresh use a hosted backend;
-new builds do not embed the client secret. Automated releases remain disabled until
-the integration and Play Console requirements are verified.
+new builds do not embed the client secret. GitHub releases require a signed, verified APK;
+automated Play releases remain disabled until the Play Console requirements are verified.
+
+The Android Release workflow can be run manually to build and verify an APK without
+publishing it. A pushed `v` tag publishes only after the APK's signing certificate,
+version and secret exclusion checks pass.
 
 ### Strava token backend
 
@@ -102,6 +106,6 @@ gcloud functions deploy strava-token --gen2 --project=syncrow-app --region=europ
 
 This updates the existing function, whose environment variables, secret binding, service
 account, IAM roles and rate-limit database must already be configured. Do not pass the
-secret value on the command line or commit it. The Android release workflow is separate
-and remains disabled. Do not rotate the Strava secret until the migration of older
+secret value on the command line or commit it. The Android release workflow is separate;
+its Play upload remains disabled. Do not rotate the Strava secret until the migration of older
 installed releases has been planned.
