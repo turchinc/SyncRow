@@ -8,6 +8,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.gson.Gson
 import com.syncrow.data.api.AccountDeletionApi
 import com.syncrow.data.api.AccountDeletionRequest
 import com.syncrow.data.api.AccountDeletionResponse
@@ -15,6 +17,8 @@ import com.syncrow.data.db.SyncRowDatabase
 import com.syncrow.data.db.User
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
@@ -128,6 +132,79 @@ class AccountDeletionAuthenticatedTest {
       orchestrator.start(uid, listOf(userId), null) { callbackIds = it }
     )
     assertEquals(listOf(userId), callbackIds)
+    assertNull(db.userDao().getUserById(userId))
+    assertNull(journal.load())
+    assertNull(auth.currentUser)
+  }
+
+  @Test
+  fun deletesDemoAccountThroughTheLocalService() = runBlocking {
+    assumeTrue(InstrumentationRegistry.getArguments().getString("deletionE2e") == "true")
+    val user = requireNotNull(auth.signInAnonymously().await().user)
+    val uid = user.uid
+    val cloud = FirebaseFirestore.getInstance(auth.app)
+    cloud.useEmulator("10.0.2.2", 59834)
+    val userRef = cloud.collection("users").document(uid)
+    userRef.set(mapOf("name" to "Disposable test user")).await()
+    userRef.collection("workouts").document("test-workout").set(mapOf("value" to 1)).await()
+    userRef.collection("training_plans").document("test-plan").set(mapOf("value" to 1)).await()
+
+    val userId = db.userDao().insertUser(User(name = "First", firebaseUid = uid))
+    val journal = AccountDeletionJournal(directory)
+    val api =
+      object : AccountDeletionApi {
+        override suspend fun delete(
+          url: String,
+          authorization: String,
+          request: AccountDeletionRequest
+        ): Response<AccountDeletionResponse> {
+          val connection = URL("http://10.0.2.2:59836").openConnection() as HttpURLConnection
+          try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 30_000
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Authorization", authorization)
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.doOutput = true
+            connection.outputStream.use {
+              it.write(Gson().toJson(request).toByteArray(Charsets.UTF_8))
+            }
+            val status = connection.responseCode
+            return if (status == 200) {
+              val body = connection.inputStream.bufferedReader().use { it.readText() }
+              Response.success(Gson().fromJson(body, AccountDeletionResponse::class.java))
+            } else {
+              Response.error(status, "emulator error".toResponseBody("text/plain".toMediaType()))
+            }
+          } finally {
+            connection.disconnect()
+          }
+        }
+
+        override suspend fun status(
+          url: String,
+          authorization: String
+        ): Response<AccountDeletionResponse> = error("Unexpected status request")
+      }
+    val manager =
+      CloudSyncManager(db.userDao(), db.workoutDao(), db.trainingDao(), db.splitDao(), journal)
+    val orchestrator =
+      AccountDeletionOrchestrator(
+        auth,
+        db,
+        manager,
+        AccountDeletionClient("https://example.com/delete", api, journal),
+        journal,
+        AccountDeletionLocalCleanup(
+          db,
+          context.getSharedPreferences("account_deletion_auth_test", Context.MODE_PRIVATE)
+        )
+      )
+
+    assertEquals(
+      AccountDeletionOrchestrator.Result.COMPLETE,
+      orchestrator.start(uid, listOf(userId), null) {}
+    )
     assertNull(db.userDao().getUserById(userId))
     assertNull(journal.load())
     assertNull(auth.currentUser)
