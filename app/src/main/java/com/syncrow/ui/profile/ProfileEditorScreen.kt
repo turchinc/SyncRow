@@ -43,15 +43,15 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
 
   val currentUser = user!!
 
-  var name by remember { mutableStateOf(currentUser.name) }
-  var age by remember { mutableStateOf(currentUser.age?.toString() ?: "") }
-  var weight by remember { mutableStateOf(currentUser.weightKg?.toString() ?: "") }
-  var height by remember { mutableStateOf(currentUser.heightCm?.toString() ?: "") }
-  var gender by remember { mutableStateOf(currentUser.gender ?: "") }
-  var languageCode by remember { mutableStateOf(currentUser.languageCode) }
-  var themeMode by remember { mutableStateOf(currentUser.themeMode) }
-  var autoUploadToStrava by remember { mutableStateOf(currentUser.autoUploadToStrava) }
-  var cloudSyncEnabled by remember { mutableStateOf(currentUser.cloudSyncEnabled) }
+  var name by remember(currentUser) { mutableStateOf(currentUser.name) }
+  var age by remember(currentUser) { mutableStateOf(currentUser.age?.toString() ?: "") }
+  var weight by remember(currentUser) { mutableStateOf(currentUser.weightKg?.toString() ?: "") }
+  var height by remember(currentUser) { mutableStateOf(currentUser.heightCm?.toString() ?: "") }
+  var gender by remember(currentUser) { mutableStateOf(currentUser.gender ?: "") }
+  var languageCode by remember(currentUser) { mutableStateOf(currentUser.languageCode) }
+  var themeMode by remember(currentUser) { mutableStateOf(currentUser.themeMode) }
+  var autoUploadToStrava by remember(currentUser) { mutableStateOf(currentUser.autoUploadToStrava) }
+  var cloudSyncEnabled by remember(currentUser) { mutableStateOf(currentUser.cloudSyncEnabled) }
 
   val genders = listOf("Male", "Female", "Other")
   val languages = listOf("en", "fr", "de", "es", "it")
@@ -65,9 +65,15 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
       val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
       try {
         val account = task.getResult(ApiException::class.java)
-        account.idToken?.let { viewModel.linkWithGoogle(it) }
+        val idToken = account.idToken
+        if (idToken != null) {
+          viewModel.linkWithGoogle(idToken)
+        } else {
+          viewModel.reportGoogleSignInFailure()
+        }
       } catch (e: ApiException) {
         Log.e("SyncRow", "Google Sign-In failed", e)
+        viewModel.reportGoogleSignInFailure()
       }
     }
 
@@ -353,6 +359,7 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
               if (!isCloudPermanent) {
                 Button(
                   onClick = onSignInGoogle,
+                  enabled = currentUser.cloudSyncEnabled,
                   modifier = Modifier.fillMaxWidth(),
                   colors =
                     ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
@@ -368,6 +375,12 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
                   color = MaterialTheme.colorScheme.secondary,
                   modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
+                if (!currentUser.cloudSyncEnabled) {
+                  Text(
+                    stringResource(R.string.cloud_save_before_sign_in),
+                    style = MaterialTheme.typography.labelSmall
+                  )
+                }
               } else {
                 Row(
                   verticalAlignment = Alignment.CenterVertically,

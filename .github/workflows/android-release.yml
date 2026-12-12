@@ -73,11 +73,14 @@ jobs:
               sys.stderr.write(f"Error: GOOGLE_SERVICES_JSON secret contains invalid JSON: {exc}\n")
               sys.exit(1)
 
+          if parsed.get("project_info", {}).get("project_id") != "syncrowing-7d92f":
+              sys.exit("Firebase project does not match the existing GitHub release")
+
           with open("app/google-services.json", "w", encoding="utf-8") as f:
               json.dump(parsed, f, separators=(",", ":"))
           PY
-      - name: Build APK with Gradle
-        run: ./gradlew assembleRelease
+      - name: Test and build APK with Gradle
+        run: ./gradlew testDebugUnitTest assembleRelease
         env:
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}

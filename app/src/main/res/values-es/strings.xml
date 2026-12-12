@@ -204,10 +204,13 @@
     <string name="label_sync_mode">Modo de sincronización</string>
     <string name="sync_mode_anon">Copia de seguridad en la nube (solo este dispositivo)</string>
     <string name="sync_mode_google">Sincronización entre dispositivos (cuenta Google)</string>
-    <string name="description_sync_mode">La sincronización anónima mantiene los datos respaldados para esta instalación. La sincronización de Google permite compartir tu historial entre tus dispositivos.</string>
+    <string name="description_sync_mode">La copia anónima está vinculada a esta instalación y puede perderse al desinstalar. Inicia sesión con Google para restaurar tu historial en otra instalación.</string>
+    <string name="cloud_save_before_sign_in">Guarda los ajustes de la nube antes de iniciar sesión.</string>
     <string name="cloud_checking_data">Buscando datos en la nube…</string>
-    <string name="cloud_restore_success">¡Datos de la nube restaurados con éxito!</string>
-    <string name="cloud_google_sync_success">¡Cuenta sincronizada con Google!</string>
+    <string name="cloud_restore_success">Comprobación de la nube completada.</string>
+    <string name="cloud_restore_failed">No se pudieron comprobar los datos de la nube. Inténtalo de nuevo.</string>
+    <string name="cloud_google_sync_success">Cuenta de Google vinculada.</string>
+    <string name="cloud_sign_in_failed">No se pudo iniciar sesión con Google. Inténtalo de nuevo.</string>
     <string name="cloud_link_failed">Error al vincular la cuenta: %1$s</string>
 
     <!-- Training Plan Messages -->

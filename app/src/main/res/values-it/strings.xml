@@ -204,10 +204,13 @@
     <string name="label_sync_mode">Modalità di sincronizzazione</string>
     <string name="sync_mode_anon">Backup cloud (Solo questo dispositivo)</string>
     <string name="sync_mode_google">Sincronizzazione multi-dispositivo (Account Google)</string>
-    <string name="description_sync_mode">La sincronizzazione anonima mantiene i dati in backup per questa installazione. La sincronizzazione Google consente di condividere la cronologia tra i tuoi dispositivi.</string>
+    <string name="description_sync_mode">Il backup anonimo è legato a questa installazione e può andare perso disinstallando l’app. Accedi con Google per ripristinare la cronologia su un’altra installazione.</string>
+    <string name="cloud_save_before_sign_in">Salva le impostazioni cloud prima di accedere.</string>
     <string name="cloud_checking_data">Verifica dei dati cloud in corso…</string>
-    <string name="cloud_restore_success">Dati cloud ripristinati con successo!</string>
-    <string name="cloud_google_sync_success">Account sincronizzato con Google!</string>
+    <string name="cloud_restore_success">Controllo dei dati cloud completato.</string>
+    <string name="cloud_restore_failed">Impossibile controllare i dati cloud. Riprova.</string>
+    <string name="cloud_google_sync_success">Account Google collegato.</string>
+    <string name="cloud_sign_in_failed">Accesso con Google non riuscito. Riprova.</string>
     <string name="cloud_link_failed">Impossibile collegare l\'account: %1$s</string>
 
     <!-- Training Plan Messages -->
