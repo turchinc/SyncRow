@@ -59,7 +59,7 @@ prior to 2029-02-04 without written permission.
 ## 7. Current release (v0.9.6) and cloud data
 
 - **Distribution**: GitHub releases only. The app is **not published on Google Play**; the AAB upload job in the release workflow is disabled.
-- **Privacy**: no advertising SDKs. v0.9.6 and earlier include Firebase Analytics and Firebase App Check (Play Integrity); a later release is planned to remove Analytics. Policy: https://syncrow.ing/privacy.html
+- **Privacy**: no advertising SDKs. v0.9.6 and earlier include Firebase Analytics and Firebase App Check (Play Integrity); from v0.9.7 Firebase Analytics is **opt-in** (off by default; first-run prompt and About toggle) and only logs the selected rower/heart-rate strap model name (never addresses) and the app version, with no user ID. Turning it off disables collection and resets analytics data. Policy: https://syncrow.ing/privacy.html
 - **Plans**: deleting a plan archives it locally (restore it from "Recently removed plans"); "Remove duplicate plans" cleans exact duplicates. Archived cloud plans are never re-imported.
 - **Profiles and identity**: each profile has its own Google account for cloud sync; a profile never syncs under another profile's login. The profile editor shows the linked Google email and Strava athlete (stored on the device only). "Delete profile" writes a JSON backup first and removes only that profile.
 - **Cloud account deletion** (free Spark plan, no Cloud Functions or backend): in the app ("Delete cloud account" in the profile editor, after Google re-authentication) or on the web at https://syncrow.ing/delete-account.html. Both delete the user's workouts, training plans and user document, then the Firebase Auth user; a failed run can be retried.

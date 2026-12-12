@@ -10,6 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,10 +24,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.syncrow.BuildConfig
 import com.syncrow.R
+import com.syncrow.data.AnalyticsConsent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, consent: AnalyticsConsent) {
+  val statsEnabled by consent.enabled.collectAsState()
   val context = LocalContext.current
   val homepageUrl = "https://syncrow.ing"
   val githubUrl = "https://github.com/turchinc/syncrow"
@@ -80,7 +84,17 @@ fun AboutScreen(onBack: () -> Unit) {
         lineHeight = 24.sp
       )
 
-      Spacer(modifier = Modifier.height(48.dp))
+      Spacer(modifier = Modifier.height(32.dp))
+
+      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text(stringResource(R.string.analytics_title), fontWeight = FontWeight.Bold)
+          Text(stringResource(R.string.analytics_detail), fontSize = 12.sp, color = Color.Gray)
+        }
+        Switch(checked = statsEnabled, onCheckedChange = { consent.setConsent(it) })
+      }
+
+      Spacer(modifier = Modifier.height(32.dp))
 
       Button(
         onClick = {

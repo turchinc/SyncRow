@@ -247,4 +247,9 @@
     <string name="cloud_delete_failed">Cloud account could not be deleted. Nothing on this device was changed; you can try again.</string>
     <string name="profile_sign_in_needed">Sign in with Google to sync this profile with its own account.</string>
     <string name="profile_wrong_account">This Google account belongs to another profile or does not match this one. Nothing was synced.</string>
+    <string name="analytics_title">Share anonymous device and country stats</string>
+    <string name="analytics_prompt">Help improve SyncRow: share which rower and heart-rate strap models and app version you use, plus your country and phone model (from Google\'s standard reports). No names, workouts, health data or Bluetooth addresses. Off unless you agree; you can turn it off anytime in About.</string>
+    <string name="analytics_detail">Models, app version, country and phone type only. Off by default.</string>
+    <string name="analytics_yes">Share</string>
+    <string name="analytics_no">No thanks</string>
 </resources>

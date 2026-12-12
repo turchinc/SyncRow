@@ -247,4 +247,9 @@
     <string name="cloud_delete_failed">Das Cloud-Konto konnte nicht gelöscht werden. Auf diesem Gerät wurde nichts geändert; du kannst es erneut versuchen.</string>
     <string name="profile_sign_in_needed">Melde dich mit Google an, um dieses Profil mit seinem eigenen Konto zu synchronisieren.</string>
     <string name="profile_wrong_account">Dieses Google-Konto gehört zu einem anderen Profil oder passt nicht zu diesem. Es wurde nichts synchronisiert.</string>
+    <string name="analytics_title">Anonyme Geräte- und Länderstatistik teilen</string>
+    <string name="analytics_prompt">Hilf mit, SyncRow zu verbessern: teile, welche Rudergeräte- und Brustgurt-Modelle und welche App-Version du nutzt, dazu dein Land und Telefonmodell (aus Googles Standardberichten). Keine Namen, Trainings, Gesundheitsdaten oder Bluetooth-Adressen. Aus, solange du nicht zustimmst; du kannst es jederzeit unter Info ausschalten.</string>
+    <string name="analytics_detail">Nur Modelle, App-Version, Land und Telefontyp. Standardmäßig aus.</string>
+    <string name="analytics_yes">Teilen</string>
+    <string name="analytics_no">Nein danke</string>
 </resources>

@@ -867,10 +867,16 @@ class WorkoutViewModel(
     val user = _currentUser.value ?: return
     when (device.type) {
       DeviceType.ROWER -> {
+        getApplication<com.syncrow.SyncRowApplication>()
+          .analyticsConsent
+          .logDeviceSelected("rower", device.name)
         _selectedRowerAddress.value = device.address
         prefs.edit { putString("$KEY_ROWER_PREFIX${user.id}", device.address) }
       }
       DeviceType.HRM -> {
+        getApplication<com.syncrow.SyncRowApplication>()
+          .analyticsConsent
+          .logDeviceSelected("hrm", device.name)
         _selectedHrmAddress.value = device.address
         prefs.edit { putString("$KEY_HRM_PREFIX${user.id}", device.address) }
       }

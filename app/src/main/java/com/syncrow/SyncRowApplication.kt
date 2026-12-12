@@ -8,6 +8,7 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.polidea.rxandroidble3.RxBleClient
+import com.syncrow.data.AnalyticsConsent
 import com.syncrow.data.CloudSyncManager
 import com.syncrow.data.StravaRepository
 import com.syncrow.data.api.StravaApi
@@ -30,6 +31,9 @@ class SyncRowApplication : Application() {
   lateinit var cloudSyncManager: CloudSyncManager
     private set
 
+  lateinit var analyticsConsent: AnalyticsConsent
+    private set
+
   override fun onCreate() {
     super.onCreate()
 
@@ -45,6 +49,8 @@ class SyncRowApplication : Application() {
     FirebaseApp.initializeApp(this)
     FirebaseAppCheck.getInstance()
       .installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
+    analyticsConsent = AnalyticsConsent.create(this, BuildConfig.VERSION_NAME)
+    analyticsConsent.applyStored()
     val firestore = FirebaseFirestore.getInstance()
     val settings =
       FirebaseFirestoreSettings.Builder()

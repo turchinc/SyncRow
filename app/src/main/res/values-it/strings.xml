@@ -247,4 +247,9 @@
     <string name="cloud_delete_failed">Impossibile eliminare l\'account cloud. Nulla è cambiato su questo dispositivo; puoi riprovare.</string>
     <string name="profile_sign_in_needed">Accedi con Google per sincronizzare questo profilo con il suo account.</string>
     <string name="profile_wrong_account">Questo account Google appartiene a un altro profilo o non corrisponde a questo. Non è stato sincronizzato nulla.</string>
+    <string name="analytics_title">Condividi statistiche anonime su dispositivo e paese</string>
+    <string name="analytics_prompt">Aiuta a migliorare SyncRow: condividi quali modelli di vogatore e fascia cardio usi e la versione dell\'app, oltre a paese e modello di telefono (report standard di Google). Nessun nome, allenamento, dato sanitario o indirizzo Bluetooth. Disattivato finché non accetti; puoi disattivarlo in qualsiasi momento in Info.</string>
+    <string name="analytics_detail">Solo modelli, versione dell\'app, paese e tipo di telefono. Disattivato per impostazione predefinita.</string>
+    <string name="analytics_yes">Condividi</string>
+    <string name="analytics_no">No, grazie</string>
 </resources>
