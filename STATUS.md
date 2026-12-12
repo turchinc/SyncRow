@@ -128,5 +128,5 @@ This document provides a detailed checklist of the project's status, broken down
 - Firestore rules: read own data, delete own users/{uid}/**, no client create/update.
 - Web deletion page and privacy policy are live on Firebase Hosting: https://syncrow.ing/delete-account.html and https://syncrow.ing/privacy.html
 - v0.9.6 still ships Firebase Analytics and Firebase App Check (Play Integrity); no advertising SDKs. v0.9.7 candidate (versionCode 21): Analytics is opt-in, collection disabled in the manifest (ad ID, SSAID, personalization off), enabled only after consent; custom event `device_selected` (device_type, model name, app_version) only; unit-tested gating (`AnalyticsConsentTest`). Not published on Google Play (AAB job disabled).
-- **Cloud backup of new data is paused** while production rules deny client writes. Next: a safe write policy (own `users/{uid}` only, field validation, size cap), emulator-tested, then an app update.
+- **Safe cloud-write policy deployed** (ruleset `22cbabd9-95a6-4487-9003-07c40c5b3956`, rollback `7476c25b-5f9f-4369-a439-5fea9f377da4`): own `users/{uid}/**` only, validated fields and size caps; emulator-tested (37 checks) and verified against production with a disposable user. Works with the shipped v0.9.x client; cloud backup is active again.
 - Open: end-to-end web deletion test with a disposable account.

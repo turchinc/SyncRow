@@ -20,7 +20,7 @@ When creating your Firebase project:
 The production `firestore.rules` (deployed to `syncrowing-7d92f`) are deliberately narrow:
 
 - A signed-in user can **read** and **delete** only their own `users/{uid}` document and its `workouts` and `training_plans` subcollections (`request.auth.uid == uid`).
-- Clients cannot **create or update** documents, so **cloud backup of new data is paused**. This also means no client can recreate deleted data.
+- Owners can create and update only their own `users/{uid}/**` docs, validated for field names, types and sizes (see `firestore.rules`); cloud backup is active. Rollback ruleset: `7476c25b-5f9f-4369-a439-5fea9f377da4`.
 - Everything else is denied.
 
 Deploy with the Firebase CLI (`firebase deploy --only firestore:rules`) or the firebaserules REST API. Test rule changes in the Firestore emulator first and keep the previous ruleset ID for rollback.
