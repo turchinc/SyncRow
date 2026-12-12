@@ -4,6 +4,10 @@
     <string name="restore_removed_plan">Restaurer</string>
     <string name="plan_archive_failed">Impossible de retirer le plan. Aucun plan n\'a été supprimé.</string>
     <string name="plan_restore_failed">Impossible de restaurer le plan.</string>
+    <string name="dedupe_plans_title">Supprimer les plans en double</string>
+    <string name="dedupe_plans_message">%1$d plan(s) sont des copies exactes d\'un autre plan. Une copie de chacun est conservée et les autres sont retirées de cet appareil. Une sauvegarde est enregistrée avant, et tu pourras restaurer les plans retirés.</string>
+    <string name="dedupe_plans_confirm">Retirer les copies</string>
+    <string name="duplicates_removed">%1$d plan(s) en double retiré(s).</string>
     <string name="btn_just_row">RAMER</string>
     <string name="btn_history">HISTORIQUE</string>
     <string name="btn_training">ENTRAÎNEMENT</string>

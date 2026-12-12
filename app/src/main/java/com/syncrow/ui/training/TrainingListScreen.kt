@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -45,9 +46,11 @@ fun TrainingListScreen(
   val sortOrder by viewModel.sortOrder.collectAsState()
   val filterDifficulty by viewModel.filterDifficulty.collectAsState()
   val archivedPlans by viewModel.archivedPlans.collectAsState(initial = emptyList())
+  val duplicateCount by viewModel.duplicatePlanCount.collectAsState(initial = 0)
 
   var planToDelete by remember { mutableStateOf<TrainingPlan?>(null) }
   var showArchived by remember { mutableStateOf(false) }
+  var showDedupe by remember { mutableStateOf(false) }
 
   // Launcher for importing JSON file
   val importLauncher =
@@ -74,6 +77,27 @@ fun TrainingListScreen(
       },
       dismissButton = {
         TextButton(onClick = { planToDelete = null }) { Text(stringResource(R.string.btn_cancel)) }
+      }
+    )
+  }
+
+  if (showDedupe) {
+    AlertDialog(
+      onDismissRequest = { showDedupe = false },
+      title = { Text(stringResource(R.string.dedupe_plans_title)) },
+      text = { Text(stringResource(R.string.dedupe_plans_message, duplicateCount)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            viewModel.removeDuplicatePlans()
+            showDedupe = false
+          }
+        ) {
+          Text(stringResource(R.string.dedupe_plans_confirm))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showDedupe = false }) { Text(stringResource(R.string.btn_cancel)) }
       }
     )
   }
@@ -113,6 +137,11 @@ fun TrainingListScreen(
           }
         },
         actions = {
+          if (duplicateCount > 0) {
+            IconButton(onClick = { showDedupe = true }) {
+              Icon(Icons.Default.DeleteSweep, stringResource(R.string.dedupe_plans_title))
+            }
+          }
           if (archivedPlans.isNotEmpty()) {
             IconButton(onClick = { showArchived = true }) {
               Icon(Icons.Default.Restore, stringResource(R.string.removed_plans_title))

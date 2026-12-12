@@ -4,6 +4,10 @@
     <string name="restore_removed_plan">Restore</string>
     <string name="plan_archive_failed">Could not remove the plan. No plan was deleted.</string>
     <string name="plan_restore_failed">Could not restore the plan.</string>
+    <string name="dedupe_plans_title">Remove duplicate plans</string>
+    <string name="dedupe_plans_message">%1$d plan(s) are exact copies of another plan. One copy of each is kept and the others are removed from this device. A backup file is saved first and removed plans can be restored.</string>
+    <string name="dedupe_plans_confirm">Remove copies</string>
+    <string name="duplicates_removed">%1$d duplicate plan(s) removed.</string>
     <string name="btn_just_row">JUST ROW</string>
     <string name="btn_history">TRAINING LOG</string>
     <string name="btn_training">TRAINING</string>

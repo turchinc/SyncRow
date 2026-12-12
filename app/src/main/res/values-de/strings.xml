@@ -4,6 +4,10 @@
     <string name="restore_removed_plan">Wiederherstellen</string>
     <string name="plan_archive_failed">Der Plan konnte nicht entfernt werden. Es wurde kein Plan gelöscht.</string>
     <string name="plan_restore_failed">Der Plan konnte nicht wiederhergestellt werden.</string>
+    <string name="dedupe_plans_title">Doppelte Pläne entfernen</string>
+    <string name="dedupe_plans_message">%1$d Plan/Pläne sind exakte Kopien eines anderen Plans. Von jedem wird eine Kopie behalten, die anderen werden von diesem Gerät entfernt. Vorher wird eine Sicherungsdatei gespeichert und entfernte Pläne kannst du wiederherstellen.</string>
+    <string name="dedupe_plans_confirm">Kopien entfernen</string>
+    <string name="duplicates_removed">%1$d doppelte(r) Plan/Pläne entfernt.</string>
     <string name="btn_just_row">EINFACH RUDERN</string>
     <string name="btn_history">TRAININGSLOG</string>
     <string name="btn_training">TRAINING</string>

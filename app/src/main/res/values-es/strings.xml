@@ -4,6 +4,10 @@
     <string name="restore_removed_plan">Restaurar</string>
     <string name="plan_archive_failed">No se pudo quitar el plan. No se eliminó ningún plan.</string>
     <string name="plan_restore_failed">No se pudo restaurar el plan.</string>
+    <string name="dedupe_plans_title">Eliminar planes duplicados</string>
+    <string name="dedupe_plans_message">%1$d plan(es) son copias exactas de otro plan. Se conserva una copia de cada uno y las demás se quitan de este dispositivo. Antes se guarda un archivo de copia de seguridad y podrás restaurar los planes quitados.</string>
+    <string name="dedupe_plans_confirm">Quitar copias</string>
+    <string name="duplicates_removed">%1$d plan(es) duplicado(s) eliminado(s).</string>
     <string name="btn_just_row">REMAR</string>
     <string name="btn_history">HISTORIAL</string>
     <string name="btn_training">ENTRENAMIENTO</string>

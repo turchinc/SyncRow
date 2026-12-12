@@ -4,6 +4,10 @@
     <string name="restore_removed_plan">Ripristina</string>
     <string name="plan_archive_failed">Impossibile rimuovere il piano. Nessun piano è stato eliminato.</string>
     <string name="plan_restore_failed">Impossibile ripristinare il piano.</string>
+    <string name="dedupe_plans_title">Rimuovi piani duplicati</string>
+    <string name="dedupe_plans_message">%1$d piano/i sono copie esatte di un altro piano. Ne tieni una copia per ciascuno e le altre vengono rimosse da questo dispositivo. Prima viene salvato un file di backup e potrai ripristinare i piani rimossi.</string>
+    <string name="dedupe_plans_confirm">Rimuovi copie</string>
+    <string name="duplicates_removed">%1$d piano/i duplicato/i rimosso/i.</string>
     <string name="btn_just_row">REMA</string>
     <string name="btn_history">CRONOLOGIA</string>
     <string name="btn_training">ALLENAMENTO</string>

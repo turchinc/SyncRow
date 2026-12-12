@@ -19,6 +19,7 @@ import com.syncrow.data.db.TrainingDao
 import com.syncrow.data.db.TrainingPlan
 import com.syncrow.data.db.TrainingSegment
 import com.syncrow.data.db.UserDao
+import com.syncrow.data.db.groupIdenticalTrainingPlans
 import com.syncrow.util.PlanExchange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class EditorBlock(val block: TrainingBlock, val segments: List<TrainingSegment>)
@@ -62,6 +64,10 @@ class TrainingViewModel(
   private val _allPlansWithDetails = trainingDao.getAllPlansWithDetails()
   val favoritePlans = trainingDao.getFavoriteTrainingPlans()
   val archivedPlans = trainingDao.getArchivedPlans()
+  val duplicatePlanCount =
+    trainingDao.getAllPlansWithDetails().map { plans ->
+      groupIdenticalTrainingPlans(plans).sumOf { it.size - 1 }
+    }
 
   // Filter/Sort State
   private val _sortOrder =
@@ -339,6 +345,38 @@ class TrainingViewModel(
         throw e
       } catch (e: Exception) {
         Log.e("TrainingViewModel", "Failed to archive and remove training plan", e)
+        Toast.makeText(getApplication(), R.string.plan_archive_failed, Toast.LENGTH_LONG).show()
+      }
+    }
+  }
+
+  // Removed copies stay recoverable: a JSON backup is written first, then each copy is archived.
+  fun removeDuplicatePlans() {
+    viewModelScope.launch {
+      try {
+        val plans = trainingDao.getAllPlansWithDetails().first()
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        val dir = getApplication<Application>().let { it.getExternalFilesDir(null) ?: it.filesDir }
+        java.io
+          .File(dir, "plans-backup-${System.currentTimeMillis()}.json")
+          .writeText(com.google.gson.Gson().toJson(plans))
+        var removed = 0
+        groupIdenticalTrainingPlans(plans).forEach { group ->
+          group.sortedWith(compareBy({ it.plan.createdAt }, { it.plan.id })).drop(1).forEach {
+            if (trainingDao.archiveAndDeletePlan(it.plan.id, uid)) removed++
+          }
+        }
+        Toast.makeText(
+            getApplication(),
+            getApplication<Application>().getString(R.string.duplicates_removed, removed),
+            Toast.LENGTH_LONG
+          )
+          .show()
+        triggerSync()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e("TrainingViewModel", "Failed to remove duplicate plans", e)
         Toast.makeText(getApplication(), R.string.plan_archive_failed, Toast.LENGTH_LONG).show()
       }
     }
