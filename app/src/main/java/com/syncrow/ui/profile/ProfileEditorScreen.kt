@@ -33,6 +33,7 @@ import com.syncrow.ui.workout.WorkoutViewModel
 fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
   val user by viewModel.currentUser.collectAsState()
   val isCloudPermanent by viewModel.isCloudPermanent.collectAsState()
+  val needsOwnAccount by viewModel.profileNeedsOwnAccount.collectAsState()
   val useConcept2Watts by viewModel.useConcept2Watts.collectAsState()
   val context = LocalContext.current
 
@@ -117,7 +118,11 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
       }
     }
 
-  val onSignInGoogle = {
+  val onSignInGoogle: () -> Unit = onSignInGoogle@{
+    if (needsOwnAccount) {
+      viewModel.requestProfileSignIn()
+      return@onSignInGoogle
+    }
     // SECURE: Use the client ID from BuildConfig (which pulls from local.properties/env)
     val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
     val gso =
@@ -396,7 +401,7 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall
               )
 
-              if (!isCloudPermanent) {
+              if (!isCloudPermanent || needsOwnAccount) {
                 Button(
                   onClick = onSignInGoogle,
                   enabled = currentUser.cloudSyncEnabled,

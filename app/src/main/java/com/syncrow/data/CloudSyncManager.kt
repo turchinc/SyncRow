@@ -44,8 +44,7 @@ class CloudSyncManager(
   // local profile has claimed.
   private suspend fun identityMatches(user: User): Boolean {
     val uid = auth.currentUser?.uid ?: return true
-    if (user.firebaseUid != null) return user.firebaseUid == uid
-    return userDao.getAllUsers().first().none { it.id != user.id && it.firebaseUid == uid }
+    return identityMatchesUid(user, uid, userDao.getAllUsers().first())
   }
 
   suspend fun needsAccountSignIn(user: User): Boolean = !identityMatches(user)
@@ -54,11 +53,7 @@ class CloudSyncManager(
   suspend fun anonymousOwnerName(user: User): String? {
     val current = auth.currentUser ?: return null
     if (!current.isAnonymous) return null
-    return userDao
-      .getAllUsers()
-      .first()
-      .firstOrNull { it.id != user.id && it.firebaseUid == current.uid }
-      ?.name
+    return claimingProfile(user, current.uid, userDao.getAllUsers().first())?.name
   }
 
   private suspend fun ensureAuthenticated() {

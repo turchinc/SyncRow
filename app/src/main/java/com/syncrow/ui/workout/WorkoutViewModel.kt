@@ -414,7 +414,9 @@ class WorkoutViewModel(
 
       // Trigger cloud sync check and automatic restore if enabled
       viewModelScope.launch {
-        if (u.cloudSyncEnabled && cloudSyncManager.needsAccountSignIn(u)) {
+        _profileNeedsOwnAccount.value = cloudSyncManager.needsAccountSignIn(u)
+        if (u.cloudSyncEnabled && _profileNeedsOwnAccount.value) {
+          Log.i("WorkoutViewModel", "Profile ${u.id} needs its own Google sign-in")
           // Never sync this profile under another profile's (stale) Firebase identity.
           _isCloudPermanent.value = false
           val owner = cloudSyncManager.anonymousOwnerName(u)
@@ -525,6 +527,22 @@ class WorkoutViewModel(
   private val _signInRequest = MutableStateFlow<Long?>(null)
   val signInRequest: StateFlow<Long?> = _signInRequest.asStateFlow()
 
+  // True when the current Firebase login belongs to a different profile than the active one.
+  private val _profileNeedsOwnAccount = MutableStateFlow(false)
+  val profileNeedsOwnAccount: StateFlow<Boolean> = _profileNeedsOwnAccount.asStateFlow()
+
+  fun requestProfileSignIn() {
+    val user = _currentUser.value ?: return
+    viewModelScope.launch {
+      val owner = cloudSyncManager.anonymousOwnerName(user)
+      if (owner != null) {
+        _toastEvent.emit(ToastEvent.Resource(R.string.profile_link_first, listOf(owner)))
+      } else {
+        _signInRequest.value = user.id
+      }
+    }
+  }
+
   fun cancelProfileSignIn() {
     _signInRequest.value = null
   }
@@ -550,6 +568,7 @@ class WorkoutViewModel(
           _toastEvent.emit(ToastEvent.Resource(R.string.profile_wrong_account))
           return@launch
         }
+        _profileNeedsOwnAccount.value = false
         if (restoreFromCloud(user)) cloudSyncManager.updateSyncStatus(user)
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
