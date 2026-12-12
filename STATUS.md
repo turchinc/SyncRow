@@ -127,6 +127,6 @@ This document provides a detailed checklist of the project's status, broken down
 - Client-side cloud account deletion (Spark plan, no Cloud Functions): workouts, plans, user doc, then the Firebase user, with Google re-authentication.
 - Firestore rules: read own data, delete own users/{uid}/**, no client create/update.
 - Web deletion page and privacy policy are live on Firebase Hosting: https://syncrow.ing/delete-account.html and https://syncrow.ing/privacy.html
-- No analytics. Not published on Google Play (AAB job disabled).
+- v0.9.6 still ships Firebase Analytics and Firebase App Check (Play Integrity); no advertising SDKs. Removal of Analytics is tracked in a separate PR. Not published on Google Play (AAB job disabled).
 - **Cloud backup of new data is paused** while production rules deny client writes. Next: a safe write policy (own `users/{uid}` only, field validation, size cap), emulator-tested, then an app update.
 - Open: end-to-end web deletion test with a disposable account.
