@@ -61,6 +61,13 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
   val themes = listOf("SYSTEM", "LIGHT", "DARK")
 
   var expandedLang by remember { mutableStateOf(false) }
+  val setSync: (Boolean) -> Unit = { on ->
+    cloudSyncEnabled = on
+    if (on && !currentUser.cloudSyncEnabled) viewModel.onSyncToggledOn()
+  }
+  LaunchedEffect(Unit) {
+    viewModel.signInResults.collect { ok -> if (!ok) cloudSyncEnabled = false }
+  }
   LaunchedEffect(currentUser.id) { viewModel.refreshLinkedAccounts() }
   var expandedTheme by remember { mutableStateOf(false) }
   var showDeleteProfile by remember { mutableStateOf(false) }
@@ -373,7 +380,7 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.fillMaxWidth().clickable { cloudSyncEnabled = !cloudSyncEnabled }
+          modifier = Modifier.fillMaxWidth().clickable { setSync(!cloudSyncEnabled) }
         ) {
           Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -386,7 +393,7 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
               color = Color.Gray
             )
           }
-          Switch(checked = cloudSyncEnabled, onCheckedChange = { cloudSyncEnabled = it })
+          Switch(checked = cloudSyncEnabled, onCheckedChange = { setSync(it) })
         }
 
         if (cloudSyncEnabled) {

@@ -531,20 +531,32 @@ class WorkoutViewModel(
   private val _profileNeedsOwnAccount = MutableStateFlow(false)
   val profileNeedsOwnAccount: StateFlow<Boolean> = _profileNeedsOwnAccount.asStateFlow()
 
+  // Emits false when the chooser flow ends without this profile owning a login, true on success.
+  private val _signInResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
+  val signInResults: SharedFlow<Boolean> = _signInResults.asSharedFlow()
+
   fun requestProfileSignIn() {
     val user = _currentUser.value ?: return
     viewModelScope.launch {
       val owner = cloudSyncManager.anonymousOwnerName(user)
       if (owner != null) {
         _toastEvent.emit(ToastEvent.Resource(R.string.profile_link_first, listOf(owner)))
+        _signInResults.emit(false)
       } else {
         _signInRequest.value = user.id
       }
     }
   }
 
+  // Called when the user switches Cloud sync on: shows the chooser right away if needed.
+  fun onSyncToggledOn() {
+    val user = _currentUser.value ?: return
+    viewModelScope.launch { if (cloudSyncManager.needsAccountSignIn(user)) requestProfileSignIn() }
+  }
+
   fun cancelProfileSignIn() {
     _signInRequest.value = null
+    _signInResults.tryEmit(false)
   }
 
   // Signs the requested profile into the Google account chosen in the picker. The profile only
@@ -555,6 +567,7 @@ class WorkoutViewModel(
     if (profileId == null) return
     if (idToken == null) {
       reportGoogleSignInFailure()
+      _signInResults.tryEmit(false)
       return
     }
     viewModelScope.launch {
@@ -566,15 +579,22 @@ class WorkoutViewModel(
         if (cloudSyncManager.needsAccountSignIn(user)) {
           _isCloudPermanent.value = false
           _toastEvent.emit(ToastEvent.Resource(R.string.profile_wrong_account))
+          _signInResults.emit(false)
           return@launch
         }
         _profileNeedsOwnAccount.value = false
-        if (restoreFromCloud(user)) cloudSyncManager.updateSyncStatus(user)
+        // The user switched sync on in the editor; persist that before restoring (restore first).
+        val enabled = user.copy(cloudSyncEnabled = true)
+        if (!user.cloudSyncEnabled) userDao.updateUser(enabled)
+        _currentUser.value = userDao.getUserById(profileId)
+        _signInResults.emit(true)
+        if (restoreFromCloud(enabled)) cloudSyncManager.updateSyncStatus(enabled)
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e("WorkoutViewModel", "Profile sign-in failed", e)
         _toastEvent.emit(ToastEvent.Resource(R.string.cloud_sign_in_failed))
+        _signInResults.emit(false)
       }
     }
   }
