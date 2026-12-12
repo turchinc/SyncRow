@@ -120,3 +120,9 @@ This document provides a detailed checklist of the project's status, broken down
 - [ ] Additional training log integrations
   - [ ] Google fit integration see `docs/Google-fit.md
   - [ ] Garmin Connect integration
+## Cloud identity and deletion (v0.9.6, in progress)
+- Profile delete (local, with JSON backup) and per-profile Google identity: a profile never syncs under another profile's login; restore always runs before upload.
+- Profile editor shows the linked Google account and Strava athlete (local only).
+- Client-side cloud account deletion (Spark plan, no Cloud Functions): workouts, plans, user doc, then the Firebase user, with Google re-authentication.
+- Firestore rules: read own data, delete own users/{uid}/**, no client create/update.
+- Pending: static Firebase Hosting deletion page (needs a registered Firebase web app config) and a disposable-account end-to-end test.
