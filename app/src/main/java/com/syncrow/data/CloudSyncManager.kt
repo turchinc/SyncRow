@@ -4,8 +4,13 @@ import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.syncrow.data.db.*
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
 class CloudSyncManager(
@@ -16,38 +21,38 @@ class CloudSyncManager(
 ) {
   private val auth = FirebaseAuth.getInstance()
   private val db = FirebaseFirestore.getInstance()
+  private val syncMutex = Mutex()
 
   // Increment this whenever the data structure in Firestore changes significantly
   private val SYNC_VERSION = 1
 
-  suspend fun updateSyncStatus(user: User) {
-    if (user.cloudSyncEnabled) {
-      ensureAuthenticated(user)
-      syncProfile(user)
-      pullAndRestoreData(user) // Pull latest from cloud
-      syncAllData(user) // Push local changes to cloud
+  suspend fun updateSyncStatus(user: User) =
+    syncMutex.withLock {
+      val current = userDao.getUserById(user.id) ?: return@withLock false
+      if (!current.cloudSyncEnabled) return@withLock false
+      ensureAuthenticated()
+      val uid = auth.currentUser?.uid ?: return@withLock false
+      if (!restoreData(current)) return@withLock false
+      val restored = userDao.getUserById(user.id) ?: return@withLock false
+      if (auth.currentUser?.uid != uid || restored.firebaseUid != uid) return@withLock false
+      syncProfile(restored, uid)
+      syncAllData(restored, uid)
+      true
     }
-  }
 
-  private suspend fun ensureAuthenticated(user: User) {
-    val currentUser = auth.currentUser
-    if (currentUser == null) {
+  private suspend fun ensureAuthenticated() {
+    if (auth.currentUser == null) {
       try {
-        val result = auth.signInAnonymously().await()
-        val firebaseUid = result.user?.uid
-        if (firebaseUid != null) {
-          userDao.updateUser(user.copy(firebaseUid = firebaseUid))
-        }
+        auth.signInAnonymously().await()
+      } catch (e: CancellationException) {
+        throw e
       } catch (e: Exception) {
         Log.e("CloudSyncManager", "Anonymous auth failed", e)
       }
-    } else if (user.firebaseUid != currentUser.uid) {
-      userDao.updateUser(user.copy(firebaseUid = currentUser.uid))
     }
   }
 
-  private suspend fun syncProfile(user: User) {
-    val uid = auth.currentUser?.uid ?: return
+  private suspend fun syncProfile(user: User, uid: String) {
     val profileData =
       hashMapOf(
         "syncVersion" to SYNC_VERSION,
@@ -70,9 +75,7 @@ class CloudSyncManager(
     }
   }
 
-  private suspend fun syncAllData(user: User) {
-    val uid = auth.currentUser?.uid ?: return
-
+  private suspend fun syncAllData(user: User, uid: String) {
     // Sync Workouts (with Splits)
     try {
       val workouts = workoutDao.getWorkoutsForUser(user.id).first()
@@ -209,21 +212,31 @@ class CloudSyncManager(
     }
   }
 
-  /**
-   * Pulls data from Firestore and restores it locally. If [targetUser] is provided, it updates that
-   * user.
-   */
-  suspend fun pullAndRestoreData(targetUser: User): Boolean {
+  /** Pulls data from Firestore and restores it for [targetUser]. */
+  suspend fun pullAndRestoreData(targetUser: User): Boolean =
+    syncMutex.withLock {
+      val current = userDao.getUserById(targetUser.id) ?: return@withLock false
+      restoreData(current)
+    }
+
+  private suspend fun restoreData(targetUser: User): Boolean {
     val uid = auth.currentUser?.uid ?: return false
     try {
+      val userRef = db.collection("users").document(uid)
+      val profileDoc = userRef.get(Source.SERVER).await()
+      val workoutsSnap = userRef.collection("workouts").get(Source.SERVER).await()
+      val plansSnap = userRef.collection("training_plans").get(Source.SERVER).await()
+      if (auth.currentUser?.uid != uid) {
+        Log.w("CloudSyncManager", "Authentication changed during restore")
+        return false
+      }
+
       // 1. Restore Profile
-      val profileDoc = db.collection("users").document(uid).get().await()
       if (profileDoc.exists()) {
         val cloudLastUpdated = profileDoc.getLong("lastUpdated") ?: 0L
 
-        // Update local user if cloud is newer OR if the local user doesn't have a Firebase UID yet
-        // (fresh setup)
-        if (cloudLastUpdated > targetUser.lastUpdated || targetUser.firebaseUid == null) {
+        // A newly linked account must restore its profile before any local profile is uploaded.
+        if (cloudLastUpdated > targetUser.lastUpdated || targetUser.firebaseUid != uid) {
           val updatedUser =
             targetUser.copy(
               name = profileDoc.getString("name") ?: targetUser.name,
@@ -234,19 +247,13 @@ class CloudSyncManager(
               languageCode = profileDoc.getString("languageCode") ?: targetUser.languageCode,
               themeMode = profileDoc.getString("themeMode") ?: targetUser.themeMode,
               autoUploadToStrava = profileDoc.getBoolean("autoUploadToStrava") ?: false,
-              lastUpdated = cloudLastUpdated,
-              firebaseUid = uid
+              lastUpdated = cloudLastUpdated
             )
           userDao.updateUser(updatedUser)
         }
-      } else {
-        // No cloud profile exists for this UID. Just link the local user to this UID.
-        userDao.updateUser(targetUser.copy(firebaseUid = uid))
-        return true
       }
 
       // 2. Restore Workouts
-      val workoutsSnap = db.collection("users").document(uid).collection("workouts").get().await()
       for (doc in workoutsSnap.documents) {
         val globalId = doc.getString("globalId") ?: continue
         if (workoutDao.getWorkoutByGlobalId(globalId) == null) {
@@ -287,26 +294,19 @@ class CloudSyncManager(
       }
 
       // 3. Restore Training Plans
-      val plansSnap =
-        db.collection("users").document(uid).collection("training_plans").get().await()
       for (doc in plansSnap.documents) {
         val globalId = doc.getString("globalId") ?: continue
         val cloudLastUpdated = doc.getLong("lastUpdated") ?: 0L
         val name = doc.getString("name") ?: "Restored Plan"
 
         var existingPlan = trainingDao.getPlanByGlobalId(globalId)
-
-        // DEDUPLICATION LOGIC:
-        // If we don't have this plan by ID, check if we have one with the same name.
-        // This handles pre-seeded plans that got different random UUIDs on each device.
-        if (existingPlan == null) {
-          val duplicateByName = trainingDao.getPlanByName(name)
-          if (duplicateByName != null) {
-            // Adopt the cloud globalId to merge these plans for all future syncs
-            existingPlan = duplicateByName.copy(globalId = globalId)
-            trainingDao.updateTrainingPlan(existingPlan)
-            Log.d("CloudSyncManager", "Merged duplicate plan by name: $name")
-          }
+        if (
+          existingPlan != null &&
+            targetUser.firebaseUid != uid &&
+            existingPlan.lastUpdated != cloudLastUpdated
+        ) {
+          trainingDao.updateTrainingPlan(existingPlan.copy(globalId = UUID.randomUUID().toString()))
+          existingPlan = null
         }
 
         if (existingPlan == null) {
@@ -401,7 +401,15 @@ class CloudSyncManager(
           }
         }
       }
+      if (auth.currentUser?.uid != uid) {
+        Log.w("CloudSyncManager", "Authentication changed during restore")
+        return false
+      }
+      val restoredUser = userDao.getUserById(targetUser.id) ?: return false
+      userDao.updateUser(restoredUser.copy(firebaseUid = uid))
       return true
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Exception) {
       Log.e("CloudSyncManager", "Restore failed", e)
       return false

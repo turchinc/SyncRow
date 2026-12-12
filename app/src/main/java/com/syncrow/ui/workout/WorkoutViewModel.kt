@@ -415,6 +415,9 @@ class WorkoutViewModel(
       // Trigger cloud sync check and automatic restore if enabled
       viewModelScope.launch {
         cloudSyncManager.updateSyncStatus(u)
+        if (_currentUser.value == u) {
+          _currentUser.value = userDao.getUserById(u.id)
+        }
         val auth = FirebaseAuth.getInstance()
         _isCloudPermanent.value = auth.currentUser?.let { !it.isAnonymous } ?: false
 
@@ -444,14 +447,21 @@ class WorkoutViewModel(
     }
   }
 
-  private suspend fun restoreFromCloud(user: User) {
+  private suspend fun restoreFromCloud(user: User): Boolean {
     _toastEvent.emit(ToastEvent.Resource(R.string.cloud_checking_data))
     val success = cloudSyncManager.pullAndRestoreData(user)
     if (success) {
       _toastEvent.emit(ToastEvent.Resource(R.string.cloud_restore_success))
       // Reload current user in case the profile was updated
       _currentUser.value = userDao.getUserById(user.id)
+    } else {
+      _toastEvent.emit(ToastEvent.Resource(R.string.cloud_restore_failed))
     }
+    return success
+  }
+
+  fun reportGoogleSignInFailure() {
+    viewModelScope.launch { _toastEvent.emit(ToastEvent.Resource(R.string.cloud_sign_in_failed)) }
   }
 
   fun linkWithGoogle(idToken: String) {
@@ -468,13 +478,16 @@ class WorkoutViewModel(
               currentUser.linkWithCredential(credential).await().user
             } catch (e: FirebaseAuthUserCollisionException) {
               // Account already exists with this Google credential.
-              // Before switching accounts, push any local anonymous data to the old UID's cloud
-              if (user.firebaseUid != null && user.cloudSyncEnabled) {
+              // Preserve cloud-only anonymous data locally before leaving this identity.
+              if (user.cloudSyncEnabled) {
                 Log.d(
                   "WorkoutViewModel",
-                  "Pushing local data before switching to existing Google account"
+                  "Checking anonymous data before switching to existing Google account"
                 )
-                cloudSyncManager.updateSyncStatus(user)
+                if (!cloudSyncManager.updateSyncStatus(user)) {
+                  _toastEvent.emit(ToastEvent.Resource(R.string.cloud_restore_failed))
+                  return@launch
+                }
               }
               // Sign in to the existing Google account to import that cloud data
               firebaseAuth.signInWithCredential(credential).await().user
@@ -485,15 +498,11 @@ class WorkoutViewModel(
 
         val newUid = authResultUser?.uid
         if (newUid != null) {
-          val updatedUser =
-            user.copy(firebaseUid = newUid, lastUpdated = System.currentTimeMillis())
-          userDao.updateUser(updatedUser)
-          _currentUser.value = updatedUser
           _isCloudPermanent.value = true
           _toastEvent.emit(ToastEvent.Resource(R.string.cloud_google_sync_success))
-          // Trigger a full sync/restore after linking
-          restoreFromCloud(updatedUser)
-          cloudSyncManager.updateSyncStatus(updatedUser)
+          if (restoreFromCloud(user)) {
+            cloudSyncManager.updateSyncStatus(user)
+          }
         }
       } catch (e: Exception) {
         Log.e("WorkoutViewModel", "Linking failed", e)

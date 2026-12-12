@@ -206,10 +206,13 @@
     <string name="label_sync_mode">Mode de synchronisation</string>
     <string name="sync_mode_anon">Sauvegarde cloud (Cet appareil uniquement)</string>
     <string name="sync_mode_google">Synchronisation multi-appareils (Compte Google)</string>
-    <string name="description_sync_mode">La synchronisation anonyme maintient les données sauvegardées pour cette installation. La synchronisation Google te permet de partager ton historique sur tous tes appareils.</string>
+    <string name="description_sync_mode">La sauvegarde anonyme est liée à cette installation et peut être perdue après désinstallation. Connecte-toi avec Google pour restaurer ton historique sur une autre installation.</string>
+    <string name="cloud_save_before_sign_in">Enregistre les paramètres cloud avant de te connecter.</string>
     <string name="cloud_checking_data">Vérification des données cloud…</string>
-    <string name="cloud_restore_success">Données cloud restaurées avec succès !</string>
-    <string name="cloud_google_sync_success">Compte synchronisé avec Google !</string>
+    <string name="cloud_restore_success">Vérification des données cloud terminée.</string>
+    <string name="cloud_restore_failed">Impossible de vérifier les données cloud. Réessaie.</string>
+    <string name="cloud_google_sync_success">Compte Google associé.</string>
+    <string name="cloud_sign_in_failed">La connexion Google a échoué. Réessaie.</string>
     <string name="cloud_link_failed">Échec de la liaison du compte : %1$s</string>
 
     <!-- Training Plan Messages -->

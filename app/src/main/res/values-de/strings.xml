@@ -206,10 +206,13 @@
     <string name="label_sync_mode">Synchronisierungsmodus</string>
     <string name="sync_mode_anon">Cloud-Backup (Nur dieses Gerät)</string>
     <string name="sync_mode_google">Geräteübergreifende Synchronisierung (Google-Konto)</string>
-    <string name="description_sync_mode">Anonyme Synchronisierung sichert Daten für diese App-Installation. Google-Synchronisierung ermöglicht das Teilen deiner Trainingsgeschichte über deine Geräte hinweg.</string>
+    <string name="description_sync_mode">Das anonyme Backup ist an diese Installation gebunden und kann bei einer Deinstallation verloren gehen. Melde dich mit Google an, um deinen Verlauf auf einer anderen Installation wiederherzustellen.</string>
+    <string name="cloud_save_before_sign_in">Speichere die Cloud-Einstellungen, bevor du dich anmeldest.</string>
     <string name="cloud_checking_data">Cloud-Daten werden überprüft…</string>
-    <string name="cloud_restore_success">Cloud-Daten erfolgreich wiederhergestellt!</string>
-    <string name="cloud_google_sync_success">Konto mit Google synchronisiert!</string>
+    <string name="cloud_restore_success">Cloud-Prüfung abgeschlossen.</string>
+    <string name="cloud_restore_failed">Cloud-Daten konnten nicht geprüft werden. Bitte versuche es erneut.</string>
+    <string name="cloud_google_sync_success">Google-Konto verknüpft.</string>
+    <string name="cloud_sign_in_failed">Google-Anmeldung fehlgeschlagen. Bitte versuche es erneut.</string>
     <string name="cloud_link_failed">Konto konnte nicht verknüpft werden: %1$s</string>
 
     <!-- Training Plan Messages -->

@@ -206,10 +206,13 @@
     <string name="label_sync_mode">Sync Mode</string>
     <string name="sync_mode_anon">Cloud Backup (This device only)</string>
     <string name="sync_mode_google">Cross-device Sync (Google Account)</string>
-    <string name="description_sync_mode">Anonymous sync keeps data backed up for this app install. Google sync allows sharing your history across your Pixel, Tablet, and other devices.</string>
+    <string name="description_sync_mode">Anonymous backup is tied to this installation and may be lost after uninstalling. Sign in with Google to restore your history on another installation.</string>
+    <string name="cloud_save_before_sign_in">Save cloud sync settings before signing in.</string>
     <string name="cloud_checking_data">Checking for cloud data…</string>
-    <string name="cloud_restore_success">Cloud data restored successfully!</string>
-    <string name="cloud_google_sync_success">Account synced with Google!</string>
+    <string name="cloud_restore_success">Cloud check complete.</string>
+    <string name="cloud_restore_failed">Could not check cloud data. Please try again.</string>
+    <string name="cloud_google_sync_success">Google account linked.</string>
+    <string name="cloud_sign_in_failed">Google sign-in failed. Please try again.</string>
     <string name="cloud_link_failed">Failed to link account: %1$s</string>
 
     <!-- Training Plan Messages -->
