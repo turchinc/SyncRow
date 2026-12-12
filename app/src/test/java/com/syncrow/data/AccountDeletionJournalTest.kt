@@ -16,7 +16,7 @@ class AccountDeletionJournalTest {
   @Test
   fun receiptSurvivesRestartAndIsReusedForRetry() {
     val directory = folder.newFolder()
-    val first = AccountDeletionJournal(directory).begin("user-1", listOf(1, 2))
+    val first = AccountDeletionJournal(directory).begin("user-1", listOf(2, 1))
 
     assertEquals(43, first.receipt.length)
     assertEquals(first, AccountDeletionJournal(directory).begin("user-1", listOf(1, 2)))

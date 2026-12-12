@@ -58,16 +58,17 @@ class AccountDeletionJournal(private val directory: File) {
     synchronized(lock) {
       require(uid.isNotEmpty())
       require(profileIds.all { it > 0 } && profileIds.distinct().size == profileIds.size)
+      val confirmedIds = profileIds.sorted()
       val existing = loadLocked()
       if (existing != null) {
         check(existing.uid == uid) { "Another account deletion is pending" }
-        check(existing.profileIds == profileIds) { "Account deletion profiles changed" }
+        check(existing.profileIds == confirmedIds) { "Account deletion profiles changed" }
         return existing
       }
       val random = ByteArray(32)
       SecureRandom().nextBytes(random)
       val entry =
-        Entry(uid, Base64.getUrlEncoder().withoutPadding().encodeToString(random), profileIds)
+        Entry(uid, Base64.getUrlEncoder().withoutPadding().encodeToString(random), confirmedIds)
       val temp = File.createTempFile("account-deletion-", ".tmp", directory)
       try {
         FileOutputStream(temp).use { stream ->

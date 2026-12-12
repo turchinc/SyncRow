@@ -8,6 +8,7 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.polidea.rxandroidble3.RxBleClient
+import com.syncrow.data.AccountDeletionJournal
 import com.syncrow.data.CloudSyncManager
 import com.syncrow.data.StravaRepository
 import com.syncrow.data.api.StravaApi
@@ -75,7 +76,8 @@ class SyncRowApplication : Application() {
         database.userDao(),
         database.workoutDao(),
         database.trainingDao(),
-        database.splitDao()
+        database.splitDao(),
+        AccountDeletionJournal(noBackupFilesDir)
       )
   }
 }

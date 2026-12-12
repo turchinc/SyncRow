@@ -6,6 +6,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.syncrow.data.db.*
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -17,7 +18,8 @@ class CloudSyncManager(
   private val userDao: UserDao,
   private val workoutDao: WorkoutDao,
   private val trainingDao: TrainingDao,
-  private val splitDao: SplitDao
+  private val splitDao: SplitDao,
+  private val deletionJournal: AccountDeletionJournal
 ) {
   private val auth = FirebaseAuth.getInstance()
   private val db = FirebaseFirestore.getInstance()
@@ -28,6 +30,7 @@ class CloudSyncManager(
 
   suspend fun updateSyncStatus(user: User) =
     syncMutex.withLock {
+      if (isAccountDeletionPending()) return@withLock false
       val current = userDao.getUserById(user.id) ?: return@withLock false
       if (!current.cloudSyncEnabled) return@withLock false
       ensureAuthenticated()
@@ -215,9 +218,21 @@ class CloudSyncManager(
   /** Pulls data from Firestore and restores it for [targetUser]. */
   suspend fun pullAndRestoreData(targetUser: User): Boolean =
     syncMutex.withLock {
+      if (isAccountDeletionPending()) return@withLock false
       val current = userDao.getUserById(targetUser.id) ?: return@withLock false
       restoreData(current)
     }
+
+  fun isAccountDeletionPending(): Boolean =
+    try {
+      deletionJournal.load() != null
+    } catch (e: IOException) {
+      Log.e("CloudSyncManager", "Cannot read account deletion journal; cloud sync blocked", e)
+      true
+    }
+
+  suspend fun <T> withAccountDeletionLock(action: suspend () -> T): T =
+    syncMutex.withLock { action() }
 
   private suspend fun restoreData(targetUser: User): Boolean {
     val uid = auth.currentUser?.uid ?: return false

@@ -8,10 +8,13 @@ import com.syncrow.data.db.SyncRowDatabase
 import com.syncrow.data.db.TrainingPlan
 import com.syncrow.data.db.User
 import com.syncrow.data.db.Workout
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -86,5 +89,26 @@ class AccountDeletionLocalCleanupTest {
       runBlocking { cleanup.deleteProfiles(entry) }
     }
     assertEquals(2, db.userDao().getAllUsers().first().size)
+  }
+
+  @Test
+  fun pendingDeletionBlocksSyncAndRestore() = runBlocking {
+    val userId =
+      db.userDao().insertUser(User(name = "First", firebaseUid = "uid", cloudSyncEnabled = true))
+    val directory = File(context.cacheDir, "deletion-gate-${UUID.randomUUID()}")
+    check(directory.mkdir())
+    val journal = AccountDeletionJournal(directory)
+    journal.begin("uid", listOf(userId))
+    val manager =
+      CloudSyncManager(db.userDao(), db.workoutDao(), db.trainingDao(), db.splitDao(), journal)
+    try {
+      val user = requireNotNull(db.userDao().getUserById(userId))
+      assertFalse(manager.updateSyncStatus(user))
+      assertFalse(manager.pullAndRestoreData(user))
+      assertNotNull(db.userDao().getUserById(userId))
+    } finally {
+      journal.clear("uid")
+      check(directory.delete())
+    }
   }
 }

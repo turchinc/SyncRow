@@ -1,5 +1,6 @@
 package com.syncrow.data
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -10,6 +11,8 @@ import com.google.firebase.firestore.Source
 import com.syncrow.data.db.SyncRowDatabase
 import com.syncrow.data.db.TrainingPlan
 import com.syncrow.data.db.User
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
@@ -27,6 +30,8 @@ import org.junit.runner.RunWith
 class CloudSyncManagerTest {
   private lateinit var local: SyncRowDatabase
   private lateinit var manager: CloudSyncManager
+  private lateinit var journalDirectory: File
+  private lateinit var deletionJournal: AccountDeletionJournal
   private val auth = FirebaseAuth.getInstance()
   private val cloud = FirebaseFirestore.getInstance()
 
@@ -51,13 +56,27 @@ class CloudSyncManagerTest {
         )
         .allowMainThreadQueries()
         .build()
+    journalDirectory =
+      File(
+          ApplicationProvider.getApplicationContext<Context>().cacheDir,
+          "account-deletion-test-${UUID.randomUUID()}"
+        )
+        .apply { check(mkdir()) }
+    deletionJournal = AccountDeletionJournal(journalDirectory)
     manager =
-      CloudSyncManager(local.userDao(), local.workoutDao(), local.trainingDao(), local.splitDao())
+      CloudSyncManager(
+        local.userDao(),
+        local.workoutDao(),
+        local.trainingDao(),
+        local.splitDao(),
+        deletionJournal
+      )
   }
 
   @After
   fun tearDown() {
     if (::local.isInitialized) local.close()
+    if (::journalDirectory.isInitialized) journalDirectory.deleteRecursively()
     auth.signOut()
   }
 
