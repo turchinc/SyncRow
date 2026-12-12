@@ -234,4 +234,7 @@
     <string name="profile_delete_button">Profil löschen</string>
     <string name="profile_deleted">Profil gelöscht. Sicherung gespeichert: %1$s</string>
     <string name="profile_delete_failed">Das Profil konnte nicht gelöscht werden. Es wurde nichts entfernt.</string>
+    <string name="profile_link_first">Verknüpfe zuerst "%1$s" mit einem Google-Konto und melde dann das andere Profil an.</string>
+    <string name="profile_sign_in_needed">Melde dich mit Google an, um dieses Profil mit seinem eigenen Konto zu synchronisieren.</string>
+    <string name="profile_wrong_account">Dieses Google-Konto gehört zu einem anderen Profil oder passt nicht zu diesem. Es wurde nichts synchronisiert.</string>
 </resources>

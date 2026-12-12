@@ -234,4 +234,7 @@
     <string name="profile_delete_button">Elimina profilo</string>
     <string name="profile_deleted">Profilo eliminato. Backup salvato: %1$s</string>
     <string name="profile_delete_failed">Impossibile eliminare il profilo. Non è stato rimosso nulla.</string>
+    <string name="profile_link_first">Collega prima "%1$s" a un account Google, poi accedi con l\'altro profilo.</string>
+    <string name="profile_sign_in_needed">Accedi con Google per sincronizzare questo profilo con il suo account.</string>
+    <string name="profile_wrong_account">Questo account Google appartiene a un altro profilo o non corrisponde a questo. Non è stato sincronizzato nulla.</string>
 </resources>

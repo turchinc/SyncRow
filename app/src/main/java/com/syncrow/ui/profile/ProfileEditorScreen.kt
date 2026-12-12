@@ -36,6 +36,8 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
   val useConcept2Watts by viewModel.useConcept2Watts.collectAsState()
   val context = LocalContext.current
 
+  ProfileSignInHost(viewModel)
+
   if (user == null) {
     onBack()
     return

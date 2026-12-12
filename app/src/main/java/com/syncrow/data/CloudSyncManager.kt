@@ -31,6 +31,7 @@ class CloudSyncManager(
       if (!current.cloudSyncEnabled) return@withLock false
       ensureAuthenticated()
       val uid = auth.currentUser?.uid ?: return@withLock false
+      if (!identityMatches(current)) return@withLock false
       if (!restoreData(current)) return@withLock false
       val restored = userDao.getUserById(user.id) ?: return@withLock false
       if (auth.currentUser?.uid != uid || restored.firebaseUid != uid) return@withLock false
@@ -38,6 +39,27 @@ class CloudSyncManager(
       syncAllData(restored, uid)
       true
     }
+
+  // A profile may only sync under its own cloud identity: its stored uid, or a uid that no other
+  // local profile has claimed.
+  private suspend fun identityMatches(user: User): Boolean {
+    val uid = auth.currentUser?.uid ?: return true
+    if (user.firebaseUid != null) return user.firebaseUid == uid
+    return userDao.getAllUsers().first().none { it.id != user.id && it.firebaseUid == uid }
+  }
+
+  suspend fun needsAccountSignIn(user: User): Boolean = !identityMatches(user)
+
+  // Signing in elsewhere would strand the cloud data of an anonymous identity another profile owns.
+  suspend fun anonymousOwnerName(user: User): String? {
+    val current = auth.currentUser ?: return null
+    if (!current.isAnonymous) return null
+    return userDao
+      .getAllUsers()
+      .first()
+      .firstOrNull { it.id != user.id && it.firebaseUid == current.uid }
+      ?.name
+  }
 
   private suspend fun ensureAuthenticated() {
     if (auth.currentUser == null) {
@@ -220,6 +242,7 @@ class CloudSyncManager(
 
   private suspend fun restoreData(targetUser: User): Boolean {
     val uid = auth.currentUser?.uid ?: return false
+    if (!identityMatches(targetUser)) return false
     try {
       val userRef = db.collection("users").document(uid)
       val profileDoc = userRef.get(Source.SERVER).await()

@@ -414,6 +414,18 @@ class WorkoutViewModel(
 
       // Trigger cloud sync check and automatic restore if enabled
       viewModelScope.launch {
+        if (u.cloudSyncEnabled && cloudSyncManager.needsAccountSignIn(u)) {
+          // Never sync this profile under another profile's (stale) Firebase identity.
+          _isCloudPermanent.value = false
+          val owner = cloudSyncManager.anonymousOwnerName(u)
+          if (owner != null) {
+            _toastEvent.emit(ToastEvent.Resource(R.string.profile_link_first, listOf(owner)))
+          } else {
+            _toastEvent.emit(ToastEvent.Resource(R.string.profile_sign_in_needed))
+            _signInRequest.value = u.id
+          }
+          return@launch
+        }
         cloudSyncManager.updateSyncStatus(u)
         if (_currentUser.value == u) {
           _currentUser.value = userDao.getUserById(u.id)
@@ -460,6 +472,11 @@ class WorkoutViewModel(
         check(file.length() > 0)
 
         userDao.deleteUser(user)
+        // Drop this profile's local cloud identity so it cannot linger for the next profile.
+        FirebaseAuth.getInstance().let { a ->
+          if (user.firebaseUid != null && a.currentUser?.uid == user.firebaseUid) a.signOut()
+        }
+        _isCloudPermanent.value = false
         prefs.edit {
           remove("$KEY_ROWER_PREFIX${user.id}")
           remove("$KEY_HRM_PREFIX${user.id}")
@@ -505,8 +522,57 @@ class WorkoutViewModel(
     viewModelScope.launch { _toastEvent.emit(ToastEvent.Resource(R.string.cloud_sign_in_failed)) }
   }
 
+  private val _signInRequest = MutableStateFlow<Long?>(null)
+  val signInRequest: StateFlow<Long?> = _signInRequest.asStateFlow()
+
+  fun cancelProfileSignIn() {
+    _signInRequest.value = null
+  }
+
+  // Signs the requested profile into the Google account chosen in the picker. The profile only
+  // syncs if the account is its own (or unclaimed); restore always runs before any upload.
+  fun completeProfileSignIn(idToken: String?) {
+    val profileId = _signInRequest.value
+    _signInRequest.value = null
+    if (profileId == null) return
+    if (idToken == null) {
+      reportGoogleSignInFailure()
+      return
+    }
+    viewModelScope.launch {
+      try {
+        val user = userDao.getUserById(profileId) ?: return@launch
+        val auth = FirebaseAuth.getInstance()
+        auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+        _isCloudPermanent.value = true
+        if (cloudSyncManager.needsAccountSignIn(user)) {
+          _isCloudPermanent.value = false
+          _toastEvent.emit(ToastEvent.Resource(R.string.profile_wrong_account))
+          return@launch
+        }
+        if (restoreFromCloud(user)) cloudSyncManager.updateSyncStatus(user)
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e("WorkoutViewModel", "Profile sign-in failed", e)
+        _toastEvent.emit(ToastEvent.Resource(R.string.cloud_sign_in_failed))
+      }
+    }
+  }
+
   fun linkWithGoogle(idToken: String) {
     val user = _currentUser.value ?: return
+    viewModelScope.launch {
+      val owner = cloudSyncManager.anonymousOwnerName(user)
+      if (owner != null) {
+        _toastEvent.emit(ToastEvent.Resource(R.string.profile_link_first, listOf(owner)))
+        return@launch
+      }
+      linkWithGoogleInternal(user, idToken)
+    }
+  }
+
+  private fun linkWithGoogleInternal(user: User, idToken: String) {
     viewModelScope.launch {
       try {
         val credential = GoogleAuthProvider.getCredential(idToken, null)

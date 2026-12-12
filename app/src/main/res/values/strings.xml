@@ -234,4 +234,7 @@
     <string name="profile_delete_button">Delete profile</string>
     <string name="profile_deleted">Profile deleted. Backup saved: %1$s</string>
     <string name="profile_delete_failed">Profile could not be deleted. Nothing was removed.</string>
+    <string name="profile_link_first">Link "%1$s" to a Google account first, then sign in the other profile.</string>
+    <string name="profile_sign_in_needed">Sign in with Google to sync this profile with its own account.</string>
+    <string name="profile_wrong_account">This Google account belongs to another profile or does not match this one. Nothing was synced.</string>
 </resources>

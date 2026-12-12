@@ -23,6 +23,8 @@ fun ProfileScreen(viewModel: WorkoutViewModel, onBack: () -> Unit, onNavigateToE
   val users by viewModel.allUsers.collectAsState(initial = emptyList())
   val currentUser by viewModel.currentUser.collectAsState()
 
+  ProfileSignInHost(viewModel)
+
   var showAddDialog by remember { mutableStateOf(false) }
 
   Scaffold(
