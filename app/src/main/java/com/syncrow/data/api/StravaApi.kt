@@ -27,7 +27,17 @@ interface StravaApi {
     @Header("Authorization") accessToken: String,
     @Path("id") uploadId: Long
   ): UploadStatusResponse
+
+  @GET("https://www.strava.com/api/v3/athlete")
+  suspend fun getAthlete(@Header("Authorization") accessToken: String): AthleteResponse
 }
+
+data class AthleteResponse(
+  val id: Long?,
+  val firstname: String?,
+  val lastname: String?,
+  val username: String?
+)
 
 data class TokenResponse(
   @SerializedName("access_token") val accessToken: String,

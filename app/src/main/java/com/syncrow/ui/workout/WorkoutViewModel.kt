@@ -1173,10 +1173,39 @@ class WorkoutViewModel(
     val user = _currentUser.value ?: return
     viewModelScope.launch {
       val updatedUser =
-        user.copy(stravaToken = null, stravaRefreshToken = null, stravaTokenExpiresAt = null)
+        user.copy(
+          stravaToken = null,
+          stravaRefreshToken = null,
+          stravaTokenExpiresAt = null,
+          stravaAthleteName = null
+        )
       userDao.updateUser(updatedUser)
       setCurrentUserInternal(updatedUser)
       _toastEvent.emit(ToastEvent.Resource(R.string.strava_disconnected_success))
+    }
+  }
+
+  // Fills in the display-only linked account labels for the active profile.
+  fun refreshLinkedAccounts() {
+    val user = _currentUser.value ?: return
+    viewModelScope.launch {
+      if (user.stravaToken != null && user.stravaAthleteName == null) {
+        stravaRepository.refreshAthleteName(user)
+      }
+      val fb = FirebaseAuth.getInstance().currentUser
+      if (
+        fb != null &&
+          !fb.isAnonymous &&
+          user.firebaseUid == fb.uid &&
+          user.linkedGoogleEmail == null
+      ) {
+        val email = fb.email ?: fb.providerData.firstNotNullOfOrNull { it.email }
+        val latest = userDao.getUserById(user.id)
+        if (email != null && latest != null) {
+          userDao.updateUser(latest.copy(linkedGoogleEmail = email))
+        }
+      }
+      userDao.getUserById(user.id)?.let { if (it != _currentUser.value) loadUser() }
     }
   }
 

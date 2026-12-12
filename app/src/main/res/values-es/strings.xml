@@ -235,6 +235,10 @@
     <string name="profile_deleted">Perfil eliminado. Copia guardada: %1$s</string>
     <string name="profile_delete_failed">No se pudo eliminar el perfil. No se quitó nada.</string>
     <string name="profile_link_first">Vincula primero "%1$s" a una cuenta de Google y luego inicia sesión en el otro perfil.</string>
+    <string name="label_not_linked">No vinculado</string>
+    <string name="label_connected">Conectado</string>
+    <string name="label_google_account">Cuenta de Google: %1$s</string>
+    <string name="label_strava_account">Cuenta de Strava: %1$s</string>
     <string name="profile_sign_in_needed">Inicia sesión con Google para sincronizar este perfil con su propia cuenta.</string>
     <string name="profile_wrong_account">Esta cuenta de Google pertenece a otro perfil o no coincide con este. No se sincronizó nada.</string>
 </resources>

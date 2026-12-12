@@ -361,7 +361,16 @@ class CloudSyncManager(
         return false
       }
       val restoredUser = userDao.getUserById(targetUser.id) ?: return false
-      userDao.updateUser(restoredUser.copy(firebaseUid = uid))
+      val googleEmail =
+        auth.currentUser
+          ?.takeIf { !it.isAnonymous }
+          ?.let { u -> u.email ?: u.providerData.firstNotNullOfOrNull { it.email } }
+      userDao.updateUser(
+        restoredUser.copy(
+          firebaseUid = uid,
+          linkedGoogleEmail = googleEmail ?: restoredUser.linkedGoogleEmail
+        )
+      )
       return true
     } catch (e: CancellationException) {
       throw e

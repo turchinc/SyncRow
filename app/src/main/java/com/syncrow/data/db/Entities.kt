@@ -23,7 +23,10 @@ data class User(
   val themeMode: String = "SYSTEM", // SYSTEM, LIGHT, DARK
   val cloudSyncEnabled: Boolean = false,
   val firebaseUid: String? = null,
-  val lastUpdated: Long = System.currentTimeMillis()
+  val lastUpdated: Long = System.currentTimeMillis(),
+  // Display-only, device-local; never uploaded.
+  val linkedGoogleEmail: String? = null,
+  val stravaAthleteName: String? = null
 )
 
 @Entity(

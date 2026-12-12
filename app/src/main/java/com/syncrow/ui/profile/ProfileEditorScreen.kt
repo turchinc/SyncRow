@@ -61,6 +61,7 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
   val themes = listOf("SYSTEM", "LIGHT", "DARK")
 
   var expandedLang by remember { mutableStateOf(false) }
+  LaunchedEffect(currentUser.id) { viewModel.refreshLinkedAccounts() }
   var expandedTheme by remember { mutableStateOf(false) }
   var showDeleteProfile by remember { mutableStateOf(false) }
   var deleteConfirmed by remember(showDeleteProfile) { mutableStateOf(false) }
@@ -359,6 +360,15 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary
       )
+      Text(
+        stringResource(
+          R.string.label_google_account,
+          currentUser.linkedGoogleEmail?.takeIf { !needsOwnAccount }
+            ?: stringResource(R.string.label_not_linked)
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = Color.Gray
+      )
 
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -459,6 +469,18 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
         style = MaterialTheme.typography.titleMedium,
         color = Color(0xFFFC4C02)
       )
+      Text(
+        stringResource(
+          R.string.label_strava_account,
+          currentUser.stravaAthleteName
+            ?: stringResource(
+              if (currentUser.stravaToken != null) R.string.label_connected
+              else R.string.label_not_linked
+            )
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = Color.Gray
+      )
 
       if (currentUser.stravaToken == null) {
         Button(
@@ -502,22 +524,6 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
 
       HorizontalDivider()
 
-      Text(
-        stringResource(R.string.profile_delete_title),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.error
-      )
-      Text(stringResource(R.string.profile_delete_intro, currentUser.name))
-      OutlinedButton(
-        onClick = { showDeleteProfile = true },
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-      ) {
-        Text(stringResource(R.string.profile_delete_button))
-      }
-
-      HorizontalDivider()
-
       // TEMP DEBUG SECTION
       Text(
         "DEBUG / EXPERIMENTAL",
@@ -540,7 +546,18 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
         Switch(checked = useConcept2Watts, onCheckedChange = { viewModel.setUseConcept2Watts(it) })
       }
 
-      Spacer(modifier = Modifier.height(32.dp))
+      Spacer(modifier = Modifier.height(16.dp))
+      TextButton(
+        onClick = { showDeleteProfile = true },
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+      ) {
+        Text(
+          stringResource(R.string.profile_delete_button),
+          style = MaterialTheme.typography.labelSmall
+        )
+      }
+      Spacer(modifier = Modifier.height(16.dp))
     }
   }
 }

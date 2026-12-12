@@ -21,7 +21,7 @@ import java.util.UUID
       TrainingBlock::class,
       TrainingSegment::class
     ],
-  version = 16,
+  version = 17,
   exportSchema = false
 )
 abstract class SyncRowDatabase : RoomDatabase() {
@@ -160,6 +160,14 @@ abstract class SyncRowDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_16_17 =
+      object : Migration(16, 17) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+          database.execSQL("ALTER TABLE users ADD COLUMN linkedGoogleEmail TEXT")
+          database.execSQL("ALTER TABLE users ADD COLUMN stravaAthleteName TEXT")
+        }
+      }
+
     fun getDatabase(context: Context): SyncRowDatabase {
       return INSTANCE
         ?: synchronized(this) {
@@ -176,7 +184,8 @@ abstract class SyncRowDatabase : RoomDatabase() {
                 MIGRATION_12_13,
                 MIGRATION_13_14,
                 MIGRATION_14_15,
-                MIGRATION_15_16
+                MIGRATION_15_16,
+                MIGRATION_16_17
               )
               .build()
           INSTANCE = instance

@@ -70,9 +70,28 @@ class StravaRepository(
         )
       userDao.updateUser(updatedUser)
       Log.d("StravaRepository", "Successfully connected to Strava for user ${user.name}")
+      refreshAthleteName(updatedUser)
     } catch (e: Exception) {
       Log.e("StravaRepository", "Error connecting to Strava", e)
       throw e
+    }
+  }
+
+  // Best effort: the name is display-only and stored on this device.
+  suspend fun refreshAthleteName(user: User) {
+    try {
+      val token = getValidToken(user) ?: return
+      val athlete = stravaApi.getAthlete("Bearer $token")
+      val name =
+        listOfNotNull(athlete.firstname, athlete.lastname).joinToString(" ").trim().ifEmpty {
+          athlete.username ?: athlete.id?.let { "Athlete $it" }
+        } ?: return
+      val current = userDao.getUserById(user.id) ?: return
+      if (current.stravaToken != null) userDao.updateUser(current.copy(stravaAthleteName = name))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Log.w("StravaRepository", "Could not load Strava athlete", e)
     }
   }
 
