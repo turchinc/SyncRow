@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name">SyncRow</string>
+    <string name="removed_plans_title">Plans supprimés récemment</string>
+    <string name="restore_removed_plan">Restaurer</string>
+    <string name="plan_archive_failed">Impossible de retirer le plan. Aucun plan n\'a été supprimé.</string>
+    <string name="plan_restore_failed">Impossible de restaurer le plan.</string>
     <string name="btn_just_row">RAMER</string>
     <string name="btn_history">HISTORIQUE</string>
     <string name="btn_training">ENTRAÎNEMENT</string>
@@ -177,7 +181,7 @@
     <string name="duration_type_distance">Distance</string>
 
     <string name="dialog_delete_plan_title">Supprimer le plan d\'entraînement</string>
-    <string name="dialog_delete_plan_message">Es-tu sûr de vouloir supprimer ce plan d\'entraînement ? Cette action ne peut pas être annulée.</string>
+    <string name="dialog_delete_plan_message">Retirer ce plan de cet appareil ? Tu peux le restaurer depuis les plans supprimés récemment. Une copie peut rester dans le cloud.</string>
 
     <!-- Theme -->
     <string name="label_theme">Thème</string>

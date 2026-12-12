@@ -3,11 +3,14 @@ package com.syncrow.ui.training
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.FirebaseAuth
+import com.syncrow.R
 import com.syncrow.data.CloudSyncManager
 import com.syncrow.data.db.DurationType
 import com.syncrow.data.db.SegmentType
@@ -17,6 +20,7 @@ import com.syncrow.data.db.TrainingPlan
 import com.syncrow.data.db.TrainingSegment
 import com.syncrow.data.db.UserDao
 import com.syncrow.util.PlanExchange
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +61,7 @@ class TrainingViewModel(
   // Now fetching full details to compute duration
   private val _allPlansWithDetails = trainingDao.getAllPlansWithDetails()
   val favoritePlans = trainingDao.getFavoriteTrainingPlans()
+  val archivedPlans = trainingDao.getArchivedPlans()
 
   // Filter/Sort State
   private val _sortOrder =
@@ -327,8 +332,28 @@ class TrainingViewModel(
 
   fun deletePlan(plan: TrainingPlan) {
     viewModelScope.launch {
-      trainingDao.deleteTrainingPlan(plan)
-      triggerSync()
+      try {
+        trainingDao.archiveAndDeletePlan(plan.id, FirebaseAuth.getInstance().currentUser?.uid)
+        triggerSync()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e("TrainingViewModel", "Failed to archive and remove training plan", e)
+        Toast.makeText(getApplication(), R.string.plan_archive_failed, Toast.LENGTH_LONG).show()
+      }
+    }
+  }
+
+  fun restoreArchivedPlan(archiveId: Long) {
+    viewModelScope.launch {
+      try {
+        trainingDao.restoreArchivedPlan(archiveId)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e("TrainingViewModel", "Failed to restore archived training plan", e)
+        Toast.makeText(getApplication(), R.string.plan_restore_failed, Toast.LENGTH_LONG).show()
+      }
     }
   }
 

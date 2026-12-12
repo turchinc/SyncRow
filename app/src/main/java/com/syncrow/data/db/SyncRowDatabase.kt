@@ -17,10 +17,11 @@ import java.util.UUID
       PersonalBest::class,
       WorkoutSplit::class,
       TrainingPlan::class,
+      ArchivedTrainingPlan::class,
       TrainingBlock::class,
       TrainingSegment::class
     ],
-  version = 15,
+  version = 16,
   exportSchema = false
 )
 abstract class SyncRowDatabase : RoomDatabase() {
@@ -138,6 +139,27 @@ abstract class SyncRowDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_15_16 =
+      object : Migration(15, 16) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+          database.execSQL(
+            """CREATE TABLE IF NOT EXISTS archived_training_plans (
+              id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+              globalId TEXT NOT NULL,
+              firebaseUid TEXT,
+              name TEXT NOT NULL,
+              lastUpdated INTEGER NOT NULL,
+              snapshot TEXT NOT NULL,
+              active INTEGER NOT NULL
+            )"""
+          )
+          database.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_archived_training_plans_globalId_firebaseUid " +
+              "ON archived_training_plans(globalId, firebaseUid)"
+          )
+        }
+      }
+
     fun getDatabase(context: Context): SyncRowDatabase {
       return INSTANCE
         ?: synchronized(this) {
@@ -153,7 +175,8 @@ abstract class SyncRowDatabase : RoomDatabase() {
                 MIGRATION_11_12,
                 MIGRATION_12_13,
                 MIGRATION_13_14,
-                MIGRATION_14_15
+                MIGRATION_14_15,
+                MIGRATION_15_16
               )
               .build()
           INSTANCE = instance

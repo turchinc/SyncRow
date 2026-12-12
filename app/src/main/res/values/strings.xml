@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name">SyncRow</string>
+    <string name="removed_plans_title">Recently removed plans</string>
+    <string name="restore_removed_plan">Restore</string>
+    <string name="plan_archive_failed">Could not remove the plan. No plan was deleted.</string>
+    <string name="plan_restore_failed">Could not restore the plan.</string>
     <string name="btn_just_row">JUST ROW</string>
     <string name="btn_history">TRAINING LOG</string>
     <string name="btn_training">TRAINING</string>
@@ -177,7 +181,7 @@
     <string name="duration_type_distance">Distance</string>
 
     <string name="dialog_delete_plan_title">Delete Training Plan</string>
-    <string name="dialog_delete_plan_message">Are you sure you want to delete this training plan? This action cannot be undone.</string>
+    <string name="dialog_delete_plan_message">Remove this plan from this device? You can restore it from Recently removed plans. A copy may remain in the cloud.</string>
 
     <!-- Theme -->
     <string name="label_theme">Theme</string>

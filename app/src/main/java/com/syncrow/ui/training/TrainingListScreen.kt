@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -18,6 +20,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.*
@@ -41,8 +44,10 @@ fun TrainingListScreen(
   val planSummaries by viewModel.filteredPlans.collectAsState(initial = emptyList())
   val sortOrder by viewModel.sortOrder.collectAsState()
   val filterDifficulty by viewModel.filterDifficulty.collectAsState()
+  val archivedPlans by viewModel.archivedPlans.collectAsState(initial = emptyList())
 
   var planToDelete by remember { mutableStateOf<TrainingPlan?>(null) }
+  var showArchived by remember { mutableStateOf(false) }
 
   // Launcher for importing JSON file
   val importLauncher =
@@ -73,6 +78,28 @@ fun TrainingListScreen(
     )
   }
 
+  if (showArchived) {
+    AlertDialog(
+      onDismissRequest = { showArchived = false },
+      title = { Text(stringResource(R.string.removed_plans_title)) },
+      text = {
+        Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+          archivedPlans.forEach { archived ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(archived.name, modifier = Modifier.weight(1f))
+              TextButton(onClick = { viewModel.restoreArchivedPlan(archived.id) }) {
+                Text(stringResource(R.string.restore_removed_plan))
+              }
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showArchived = false }) { Text(stringResource(R.string.btn_cancel)) }
+      }
+    )
+  }
+
   Scaffold(
     topBar = {
       TopAppBar(
@@ -86,6 +113,11 @@ fun TrainingListScreen(
           }
         },
         actions = {
+          if (archivedPlans.isNotEmpty()) {
+            IconButton(onClick = { showArchived = true }) {
+              Icon(Icons.Default.Restore, stringResource(R.string.removed_plans_title))
+            }
+          }
           // Import Button
           IconButton(onClick = { importLauncher.launch(arrayOf("application/json")) }) {
             Icon(Icons.Default.Download, stringResource(R.string.cd_import_plan))
@@ -125,7 +157,7 @@ fun TrainingListScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
       ) {
-        items(planSummaries) { summary ->
+        items(planSummaries, key = { it.plan.id }) { summary ->
           TrainingPlanItem(
             plan = summary.plan,
             totalDurationSeconds = summary.totalDurationSeconds,

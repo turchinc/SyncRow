@@ -142,6 +142,17 @@ data class TrainingPlan(
   val lastUpdated: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "archived_training_plans", indices = [Index("globalId", "firebaseUid")])
+data class ArchivedTrainingPlan(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0,
+  val globalId: String,
+  val firebaseUid: String?,
+  val name: String,
+  val lastUpdated: Long,
+  val snapshot: String,
+  val active: Boolean = true
+)
+
 @Entity(
   tableName = "training_blocks",
   foreignKeys =

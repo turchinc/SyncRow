@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name">SyncRow</string>
+    <string name="removed_plans_title">Planes eliminados recientemente</string>
+    <string name="restore_removed_plan">Restaurar</string>
+    <string name="plan_archive_failed">No se pudo quitar el plan. No se eliminó ningún plan.</string>
+    <string name="plan_restore_failed">No se pudo restaurar el plan.</string>
     <string name="btn_just_row">REMAR</string>
     <string name="btn_history">HISTORIAL</string>
     <string name="btn_training">ENTRENAMIENTO</string>
@@ -177,7 +181,7 @@
     <string name="duration_type_distance">Distancia</string>
 
     <string name="dialog_delete_plan_title">Eliminar plan de entrenamiento</string>
-    <string name="dialog_delete_plan_message">¿Estás seguro de que quieres eliminar este plan de entrenamiento? Esta acción no se puede deshacer.</string>
+    <string name="dialog_delete_plan_message">¿Quitar este plan de este dispositivo? Puedes restaurarlo desde los planes eliminados recientemente. Puede quedar una copia en la nube.</string>
 
     <!-- Theme -->
     <string name="label_theme">Tema</string>

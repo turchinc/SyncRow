@@ -6,7 +6,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.syncrow.data.db.*
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -296,52 +295,20 @@ class CloudSyncManager(
       // 3. Restore Training Plans
       for (doc in plansSnap.documents) {
         val globalId = doc.getString("globalId") ?: continue
-        val cloudLastUpdated = doc.getLong("lastUpdated") ?: 0L
-        val name = doc.getString("name") ?: "Restored Plan"
-
-        var existingPlan = trainingDao.getPlanByGlobalId(globalId)
-        if (
-          existingPlan != null &&
-            targetUser.firebaseUid != uid &&
-            existingPlan.lastUpdated != cloudLastUpdated
-        ) {
-          trainingDao.updateTrainingPlan(existingPlan.copy(globalId = UUID.randomUUID().toString()))
-          existingPlan = null
-        }
-
-        if (existingPlan == null) {
-          val planId =
-            trainingDao.insertTrainingPlan(
-              TrainingPlan(
-                globalId = globalId,
-                name = name,
-                description = doc.getString("description") ?: "",
-                difficulty = doc.getString("difficulty") ?: "Beginner",
-                intensity = doc.getString("intensity") ?: "Medium",
-                isFavorite = doc.getBoolean("isFavorite") ?: false,
-                createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis(),
-                activityType = doc.getString("activityType") ?: ActivityType.ROWING.name,
-                lastUpdated = cloudLastUpdated
-              )
-            )
-
-          val blocksData = doc.get("blocks") as? List<Map<String, Any>>
-          blocksData?.forEach { b ->
-            val blockId =
-              trainingDao.insertBlock(
-                TrainingBlock(
-                  planId = planId,
-                  orderIndex = (b["orderIndex"] as? Long)?.toInt() ?: 0,
-                  name = b["name"] as? String ?: "Block",
-                  repeatCount = (b["repeatCount"] as? Long)?.toInt() ?: 1
-                )
-              )
-
-            val segmentsData = b["segments"] as? List<Map<String, Any>>
-            segmentsData?.forEach { s ->
-              trainingDao.insertSegment(
+        val blocksData = doc.get("blocks") as? List<Map<String, Any>> ?: emptyList()
+        val blocks =
+          blocksData.map { b ->
+            val segmentsData = b["segments"] as? List<Map<String, Any>> ?: emptyList()
+            TrainingBlockWithSegments(
+              TrainingBlock(
+                planId = 0,
+                orderIndex = (b["orderIndex"] as? Long)?.toInt() ?: 0,
+                name = b["name"] as? String ?: "Block",
+                repeatCount = (b["repeatCount"] as? Long)?.toInt() ?: 1
+              ),
+              segmentsData.map { s ->
                 TrainingSegment(
-                  blockId = blockId,
+                  blockId = 0,
                   orderIndex = (s["orderIndex"] as? Long)?.toInt() ?: 0,
                   segmentType = s["segmentType"] as? String ?: SegmentType.ACTIVE.name,
                   durationType = s["durationType"] as? String ?: DurationType.TIME.name,
@@ -351,55 +318,25 @@ class CloudSyncManager(
                   targetPace = (s["targetPace"] as? Long)?.toInt(),
                   targetHr = (s["targetHr"] as? Long)?.toInt()
                 )
-              )
-            }
-          }
-        } else if (cloudLastUpdated > existingPlan.lastUpdated) {
-          // Update existing plan structure
-          val updatedPlan =
-            existingPlan.copy(
-              name = doc.getString("name") ?: existingPlan.name,
-              description = doc.getString("description") ?: existingPlan.description,
-              difficulty = doc.getString("difficulty") ?: existingPlan.difficulty,
-              intensity = doc.getString("intensity") ?: existingPlan.intensity,
-              isFavorite = doc.getBoolean("isFavorite") ?: existingPlan.isFavorite,
-              activityType = doc.getString("activityType") ?: existingPlan.activityType,
-              lastUpdated = cloudLastUpdated
+              }
             )
-          trainingDao.updateTrainingPlan(updatedPlan)
-
-          // Replace blocks and segments (simplest way to sync complex hierarchy)
-          trainingDao.deleteBlocksForPlan(updatedPlan.id)
-          val blocksData = doc.get("blocks") as? List<Map<String, Any>>
-          blocksData?.forEach { b ->
-            val blockId =
-              trainingDao.insertBlock(
-                TrainingBlock(
-                  planId = updatedPlan.id,
-                  orderIndex = (b["orderIndex"] as? Long)?.toInt() ?: 0,
-                  name = b["name"] as? String ?: "Block",
-                  repeatCount = (b["repeatCount"] as? Long)?.toInt() ?: 1
-                )
-              )
-
-            val segmentsData = b["segments"] as? List<Map<String, Any>>
-            segmentsData?.forEach { s ->
-              trainingDao.insertSegment(
-                TrainingSegment(
-                  blockId = blockId,
-                  orderIndex = (s["orderIndex"] as? Long)?.toInt() ?: 0,
-                  segmentType = s["segmentType"] as? String ?: SegmentType.ACTIVE.name,
-                  durationType = s["durationType"] as? String ?: DurationType.TIME.name,
-                  durationValue = (s["durationValue"] as? Long)?.toInt() ?: 0,
-                  targetSpm = (s["targetSpm"] as? Long)?.toInt(),
-                  targetWatts = (s["targetWatts"] as? Long)?.toInt(),
-                  targetPace = (s["targetPace"] as? Long)?.toInt(),
-                  targetHr = (s["targetHr"] as? Long)?.toInt()
-                )
-              )
-            }
           }
-        }
+        trainingDao.restoreCloudPlan(
+          CloudTrainingPlan(
+            globalId = globalId,
+            name = doc.getString("name"),
+            description = doc.getString("description"),
+            difficulty = doc.getString("difficulty"),
+            intensity = doc.getString("intensity"),
+            isFavorite = doc.getBoolean("isFavorite"),
+            activityType = doc.getString("activityType"),
+            createdAt = doc.getLong("createdAt"),
+            lastUpdated = doc.getLong("lastUpdated") ?: 0L,
+            blocks = blocks
+          ),
+          uid,
+          targetUser.firebaseUid != uid
+        )
       }
       if (auth.currentUser?.uid != uid) {
         Log.w("CloudSyncManager", "Authentication changed during restore")

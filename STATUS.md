@@ -89,6 +89,10 @@ This document provides a detailed checklist of the project's status, broken down
   - [x] Added Sort & Filter options to plan list (including by duration).
   - [x] Preferences for sorting and filtering are saved.
   - [x] Fully localized UI in all supported languages.
+- [x] **Recovery release v0.9.6**
+  - [x] Deleting a plan archives a full snapshot locally (DB v16, `archived_training_plans`) instead of losing it; restore never re-imports archived cloud plans (tombstone), and changed cloud versions are archived rather than re-imported.
+  - [x] "Recently removed plans" dialog restores archived plans.
+  - Known gap: tombstones are local only; cloud copies remain while production Firestore rules are read-only.
 - [x] **Real-time Coaching**
   - [x] New "Do Workout" dashboard for executing training plans.
   - [x] Visual indicators for current and upcoming segment targets.

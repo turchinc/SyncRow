@@ -137,6 +137,9 @@ class CloudSyncManagerTest {
         .await()
         .getString("name")
     )
+    assertTrue(manager.updateSyncStatus(user))
+    assertEquals(4, local.trainingDao().getAllTrainingPlans().first().size)
+    assertEquals(1, local.workoutDao().getWorkoutsForUser(id).first().size)
   }
 
   @Test

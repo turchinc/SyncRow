@@ -1,6 +1,8 @@
 package com.syncrow.data.db
 
 import androidx.room.*
+import com.google.gson.Gson
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -70,6 +72,35 @@ data class TrainingPlanWithBlocks(
   val blocks: List<TrainingBlockWithSegments>
 )
 
+data class CloudTrainingPlan(
+  val globalId: String,
+  val name: String?,
+  val description: String?,
+  val difficulty: String?,
+  val intensity: String?,
+  val isFavorite: Boolean?,
+  val activityType: String?,
+  val createdAt: Long?,
+  val lastUpdated: Long,
+  val blocks: List<TrainingBlockWithSegments>
+) {
+  fun asDetails(fallback: TrainingPlan? = null): TrainingPlanWithBlocks =
+    TrainingPlanWithBlocks(
+      TrainingPlan(
+        globalId = globalId,
+        name = name ?: fallback?.name ?: "Restored Plan",
+        description = description ?: fallback?.description ?: "",
+        difficulty = difficulty ?: fallback?.difficulty ?: "Beginner",
+        intensity = intensity ?: fallback?.intensity ?: "Medium",
+        isFavorite = isFavorite ?: fallback?.isFavorite ?: false,
+        createdAt = createdAt ?: fallback?.createdAt ?: System.currentTimeMillis(),
+        activityType = activityType ?: fallback?.activityType ?: ActivityType.ROWING.name,
+        lastUpdated = lastUpdated
+      ),
+      blocks
+    )
+}
+
 @Dao
 interface TrainingDao {
   @Query("SELECT * FROM training_plans ORDER BY createdAt DESC")
@@ -100,6 +131,100 @@ interface TrainingDao {
   @Update suspend fun updateTrainingPlan(plan: TrainingPlan)
 
   @Delete suspend fun deleteTrainingPlan(plan: TrainingPlan)
+
+  @Insert suspend fun insertArchivedPlan(plan: ArchivedTrainingPlan): Long
+
+  @Query("SELECT * FROM archived_training_plans WHERE active = 1 ORDER BY id DESC")
+  fun getArchivedPlans(): Flow<List<ArchivedTrainingPlan>>
+
+  @Query("SELECT * FROM archived_training_plans WHERE id = :id AND active = 1")
+  suspend fun getArchivedPlan(id: Long): ArchivedTrainingPlan?
+
+  @Query(
+    "SELECT * FROM archived_training_plans WHERE active = 1 AND globalId = :globalId AND firebaseUid = :uid"
+  )
+  suspend fun getArchivedPlansForCloud(globalId: String, uid: String): List<ArchivedTrainingPlan>
+
+  @Query("UPDATE archived_training_plans SET active = 0 WHERE id = :id")
+  suspend fun markArchivedPlanRestored(id: Long)
+
+  @Transaction
+  suspend fun archiveAndDeletePlan(planId: Long, uid: String?): Boolean {
+    val detail = getPlanWithDetailsById(planId) ?: return false
+    insertArchivedPlan(
+      ArchivedTrainingPlan(
+        globalId = detail.plan.globalId,
+        firebaseUid = uid,
+        name = detail.plan.name,
+        lastUpdated = detail.plan.lastUpdated,
+        snapshot = Gson().toJson(detail)
+      )
+    )
+    deleteTrainingPlan(detail.plan)
+    return true
+  }
+
+  @Transaction
+  suspend fun restoreArchivedPlan(archiveId: Long): Boolean {
+    val archive = getArchivedPlan(archiveId) ?: return false
+    val detail =
+      requireNotNull(Gson().fromJson(archive.snapshot, TrainingPlanWithBlocks::class.java))
+    val globalId =
+      if (getPlanByGlobalId(detail.plan.globalId) == null) detail.plan.globalId
+      else UUID.randomUUID().toString()
+    val planId = insertTrainingPlan(detail.plan.copy(id = 0, globalId = globalId))
+    insertPlanBlocks(planId, detail.blocks)
+    markArchivedPlanRestored(archiveId)
+    return true
+  }
+
+  @Transaction
+  suspend fun restoreCloudPlan(cloud: CloudTrainingPlan, uid: String, accountChanged: Boolean) {
+    val archives = getArchivedPlansForCloud(cloud.globalId, uid)
+    if (archives.isNotEmpty()) {
+      val archivedDetails =
+        archives.map {
+          requireNotNull(Gson().fromJson(it.snapshot, TrainingPlanWithBlocks::class.java))
+        }
+      if (archivedDetails.none { sameTrainingPlanContent(it, cloud.asDetails(it.plan)) }) {
+        val detail = cloud.asDetails()
+        insertArchivedPlan(
+          ArchivedTrainingPlan(
+            globalId = cloud.globalId,
+            firebaseUid = uid,
+            name = detail.plan.name,
+            lastUpdated = detail.plan.lastUpdated,
+            snapshot = Gson().toJson(detail)
+          )
+        )
+      }
+      return
+    }
+
+    var existing = getPlanByGlobalId(cloud.globalId)
+    if (existing != null && accountChanged && existing.lastUpdated != cloud.lastUpdated) {
+      updateTrainingPlan(existing.copy(globalId = UUID.randomUUID().toString()))
+      existing = null
+    }
+    if (existing == null) {
+      val detail = cloud.asDetails()
+      val planId = insertTrainingPlan(detail.plan)
+      insertPlanBlocks(planId, detail.blocks)
+    } else if (cloud.lastUpdated > existing.lastUpdated) {
+      val detail = cloud.asDetails(existing)
+      updateTrainingPlan(detail.plan.copy(id = existing.id, createdAt = existing.createdAt))
+      deleteBlocksForPlan(existing.id)
+      insertPlanBlocks(existing.id, detail.blocks)
+    }
+  }
+
+  @Transaction
+  suspend fun insertPlanBlocks(planId: Long, blocks: List<TrainingBlockWithSegments>) {
+    for (detail in blocks) {
+      val blockId = insertBlock(detail.block.copy(id = 0, planId = planId))
+      insertSegments(detail.segments.map { it.copy(id = 0, blockId = blockId) })
+    }
+  }
 
   // Blocks
   @Insert suspend fun insertBlock(block: TrainingBlock): Long

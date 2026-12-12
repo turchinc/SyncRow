@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name">SyncRow</string>
+    <string name="removed_plans_title">Zuletzt entfernte Pläne</string>
+    <string name="restore_removed_plan">Wiederherstellen</string>
+    <string name="plan_archive_failed">Der Plan konnte nicht entfernt werden. Es wurde kein Plan gelöscht.</string>
+    <string name="plan_restore_failed">Der Plan konnte nicht wiederhergestellt werden.</string>
     <string name="btn_just_row">EINFACH RUDERN</string>
     <string name="btn_history">TRAININGSLOG</string>
     <string name="btn_training">TRAINING</string>
@@ -177,7 +181,7 @@
     <string name="duration_type_distance">Distanz</string>
 
     <string name="dialog_delete_plan_title">Trainingsplan löschen</string>
-    <string name="dialog_delete_plan_message">Bist du sicher, dass du diesen Trainingsplan löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.</string>
+    <string name="dialog_delete_plan_message">Diesen Plan von diesem Gerät entfernen? Du kannst ihn unter „Zuletzt entfernte Pläne“ wiederherstellen. Eine Kopie kann in der Cloud verbleiben.</string>
 
     <!-- Theme -->
     <string name="label_theme">Design</string>
