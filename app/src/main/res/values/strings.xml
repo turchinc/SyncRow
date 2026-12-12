@@ -239,6 +239,12 @@
     <string name="label_connected">Connected</string>
     <string name="label_google_account">Google account: %1$s</string>
     <string name="label_strava_account">Strava account: %1$s</string>
+    <string name="cloud_delete_button">Delete cloud account</string>
+    <string name="cloud_delete_title">Delete cloud account</string>
+    <string name="cloud_delete_warning">Delete the cloud account of "%1$s"? This permanently removes its synced workouts, plans and login from the cloud. Data on this device stays. You will be asked to sign in with Google again.</string>
+    <string name="cloud_delete_understand">I understand this cannot be undone</string>
+    <string name="cloud_delete_success">Cloud account deleted. Data on this device was kept.</string>
+    <string name="cloud_delete_failed">Cloud account could not be deleted. Nothing on this device was changed; you can try again.</string>
     <string name="profile_sign_in_needed">Sign in with Google to sync this profile with its own account.</string>
     <string name="profile_wrong_account">This Google account belongs to another profile or does not match this one. Nothing was synced.</string>
 </resources>

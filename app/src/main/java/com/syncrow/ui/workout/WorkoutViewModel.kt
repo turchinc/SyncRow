@@ -555,8 +555,54 @@ class WorkoutViewModel(
   }
 
   fun cancelProfileSignIn() {
+    pendingCloudDeletion = false
     _signInRequest.value = null
     _signInResults.tryEmit(false)
+  }
+
+  private var pendingCloudDeletion = false
+
+  // Deletes this profile's cloud account. Google accounts are re-authenticated through the
+  // chooser first; local workouts, plans and the profile itself are kept.
+  fun deleteCloudAccount() {
+    val user = _currentUser.value ?: return
+    viewModelScope.launch {
+      val fb = FirebaseAuth.getInstance().currentUser
+      when {
+        user.firebaseUid == null ->
+          _toastEvent.emit(ToastEvent.Resource(R.string.cloud_delete_failed))
+        fb != null && fb.uid == user.firebaseUid && fb.isAnonymous -> runCloudDeletion(user)
+        fb != null && fb.isAnonymous ->
+          _toastEvent.emit(ToastEvent.Resource(R.string.cloud_delete_failed))
+        else -> {
+          pendingCloudDeletion = true
+          _signInRequest.value = user.id
+        }
+      }
+    }
+  }
+
+  private suspend fun runCloudDeletion(user: User) {
+    try {
+      if (!cloudSyncManager.deleteCloudAccount(user)) {
+        _toastEvent.emit(ToastEvent.Resource(R.string.cloud_delete_failed))
+        return
+      }
+      _isCloudPermanent.value = false
+      _profileNeedsOwnAccount.value = false
+      userDao.getUserById(user.id)?.let {
+        userDao.updateUser(
+          it.copy(firebaseUid = null, linkedGoogleEmail = null, cloudSyncEnabled = false)
+        )
+      }
+      _currentUser.value = userDao.getUserById(user.id)
+      _toastEvent.emit(ToastEvent.Resource(R.string.cloud_delete_success))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Log.e("WorkoutViewModel", "Cloud account deletion failed", e)
+      _toastEvent.emit(ToastEvent.Resource(R.string.cloud_delete_failed))
+    }
   }
 
   // Signs the requested profile into the Google account chosen in the picker. The profile only
@@ -564,6 +610,8 @@ class WorkoutViewModel(
   fun completeProfileSignIn(idToken: String?) {
     val profileId = _signInRequest.value
     _signInRequest.value = null
+    val deleting = pendingCloudDeletion
+    pendingCloudDeletion = false
     if (profileId == null) return
     if (idToken == null) {
       reportGoogleSignInFailure()
@@ -575,6 +623,14 @@ class WorkoutViewModel(
         val user = userDao.getUserById(profileId) ?: return@launch
         val auth = FirebaseAuth.getInstance()
         auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+        if (deleting) {
+          if (auth.currentUser?.uid == user.firebaseUid) {
+            runCloudDeletion(user)
+          } else {
+            _toastEvent.emit(ToastEvent.Resource(R.string.profile_wrong_account))
+          }
+          return@launch
+        }
         _isCloudPermanent.value = true
         if (cloudSyncManager.needsAccountSignIn(user)) {
           _isCloudPermanent.value = false

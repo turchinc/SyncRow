@@ -71,6 +71,45 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
   LaunchedEffect(currentUser.id) { viewModel.refreshLinkedAccounts() }
   var expandedTheme by remember { mutableStateOf(false) }
   var showDeleteProfile by remember { mutableStateOf(false) }
+  var showDeleteCloud by remember { mutableStateOf(false) }
+  var cloudDeleteConfirmed by remember(showDeleteCloud) { mutableStateOf(false) }
+
+  if (showDeleteCloud) {
+    AlertDialog(
+      onDismissRequest = { showDeleteCloud = false },
+      title = { Text(stringResource(R.string.cloud_delete_title)) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(stringResource(R.string.cloud_delete_warning, currentUser.name))
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+              Modifier.fillMaxWidth().clickable { cloudDeleteConfirmed = !cloudDeleteConfirmed }
+          ) {
+            Checkbox(checked = cloudDeleteConfirmed, onCheckedChange = null)
+            Text(stringResource(R.string.cloud_delete_understand))
+          }
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            showDeleteCloud = false
+            viewModel.deleteCloudAccount()
+          },
+          enabled = cloudDeleteConfirmed,
+          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+        ) {
+          Text(stringResource(R.string.cloud_delete_button))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showDeleteCloud = false }) {
+          Text(stringResource(R.string.btn_cancel))
+        }
+      }
+    )
+  }
   var deleteConfirmed by remember(showDeleteProfile) { mutableStateOf(false) }
 
   if (showDeleteProfile) {
@@ -554,6 +593,18 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
       }
 
       Spacer(modifier = Modifier.height(16.dp))
+      if (currentUser.firebaseUid != null) {
+        TextButton(
+          onClick = { showDeleteCloud = true },
+          modifier = Modifier.align(Alignment.CenterHorizontally),
+          colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+        ) {
+          Text(
+            stringResource(R.string.cloud_delete_button),
+            style = MaterialTheme.typography.labelSmall
+          )
+        }
+      }
       TextButton(
         onClick = { showDeleteProfile = true },
         modifier = Modifier.align(Alignment.CenterHorizontally),

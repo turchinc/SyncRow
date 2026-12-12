@@ -239,6 +239,12 @@
     <string name="label_connected">Connesso</string>
     <string name="label_google_account">Account Google: %1$s</string>
     <string name="label_strava_account">Account Strava: %1$s</string>
+    <string name="cloud_delete_button">Elimina account cloud</string>
+    <string name="cloud_delete_title">Elimina account cloud</string>
+    <string name="cloud_delete_warning">Eliminare l\'account cloud di "%1$s"? Allenamenti, piani e accesso sincronizzati verranno rimossi definitivamente dal cloud. I dati su questo dispositivo restano. Dovrai accedere di nuovo con Google.</string>
+    <string name="cloud_delete_understand">Capisco che non si può annullare</string>
+    <string name="cloud_delete_success">Account cloud eliminato. I dati su questo dispositivo sono stati mantenuti.</string>
+    <string name="cloud_delete_failed">Impossibile eliminare l\'account cloud. Nulla è cambiato su questo dispositivo; puoi riprovare.</string>
     <string name="profile_sign_in_needed">Accedi con Google per sincronizzare questo profilo con il suo account.</string>
     <string name="profile_wrong_account">Questo account Google appartiene a un altro profilo o non corrisponde a questo. Non è stato sincronizzato nulla.</string>
 </resources>

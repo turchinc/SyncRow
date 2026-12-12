@@ -212,6 +212,31 @@ class CloudSyncManager(
     }
   }
 
+  /**
+   * Deletes this profile's cloud account: documents first, the user document next and the Firebase
+   * user last, so a failed run can simply be retried while the user still exists. Only runs when
+   * the signed-in user is the one stored on [user]. Local data is never touched here.
+   */
+  suspend fun deleteCloudAccount(user: User) =
+    syncMutex.withLock {
+      val firebaseUser = auth.currentUser ?: return@withLock false
+      val uid = firebaseUser.uid
+      if (user.firebaseUid != uid) return@withLock false
+      val userRef = db.collection("users").document(uid)
+      for (name in listOf("workouts", "training_plans")) {
+        while (true) {
+          val snap = userRef.collection(name).limit(400).get(Source.SERVER).await()
+          if (snap.isEmpty) break
+          val batch = db.batch()
+          snap.documents.forEach { batch.delete(it.reference) }
+          batch.commit().await()
+        }
+      }
+      userRef.delete().await()
+      firebaseUser.delete().await()
+      true
+    }
+
   suspend fun deleteTrainingPlanFromCloud(globalId: String) {
     val uid = auth.currentUser?.uid ?: return
     try {
