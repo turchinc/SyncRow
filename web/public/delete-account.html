@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>SyncRow | Delete cloud account</title>
+  <style>
+    body { font: 1rem/1.5 system-ui, sans-serif; color: #0f172a; background: #f8fafc; margin: 0; }
+    main { max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; }
+    button, select { font: inherit; padding: .6rem .9rem; margin: .35rem .35rem .35rem 0; }
+    #delete { background: #b91c1c; color: white; border: 0; border-radius: .35rem; cursor: pointer; }
+    #delete:disabled { opacity: .5; cursor: not-allowed; }
+    #status { font-weight: 600; }
+  </style>
+</head>
+<body>
+<main>
+  <label for="language"><span data-t="lang">Language</span></label>
+  <select id="language">
+    <option value="en">English</option><option value="fr">Français</option>
+    <option value="de">Deutsch</option><option value="es">Español</option>
+    <option value="it">Italiano</option>
+  </select>
+  <h1 data-t="title"></h1>
+  <p data-t="intro"></p>
+  <p data-t="local"></p>
+  <button id="signin" data-t="signin"></button>
+  <div id="authed" hidden>
+    <p id="account"></p>
+    <label><input id="confirm" type="checkbox"> <span data-t="confirm"></span></label>
+    <div>
+      <button id="delete" data-t="del" disabled></button>
+      <button id="signout" data-t="out"></button>
+    </div>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <p><a href="privacy.html">Privacy</a></p>
+  <noscript>JavaScript is required.</noscript>
+</main>
+<script type="module" src="./deletion-page.mjs"></script>
+</body>
+</html>
