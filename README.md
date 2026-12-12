@@ -56,7 +56,17 @@ SyncRow is licensed under the Business Source License 1.1.
 Forks may not be distributed via public application stores
 prior to 2029-02-04 without written permission.
 
-## 7. Google Play release preparation
+## 7. Current release (v0.9.6) and cloud data
+
+- **Distribution**: GitHub releases only. The app is **not published on Google Play**; the AAB upload job in the release workflow is disabled.
+- **Privacy**: no analytics or advertising SDKs. Policy: https://syncrowing-7d92f.web.app/privacy.html
+- **Plans**: deleting a plan archives it locally (restore it from "Recently removed plans"); "Remove duplicate plans" cleans exact duplicates. Archived cloud plans are never re-imported.
+- **Profiles and identity**: each profile has its own Google account for cloud sync; a profile never syncs under another profile's login. The profile editor shows the linked Google email and Strava athlete (stored on the device only). "Delete profile" writes a JSON backup first and removes only that profile.
+- **Cloud account deletion** (free Spark plan, no Cloud Functions or backend): in the app ("Delete cloud account" in the profile editor, after Google re-authentication) or on the web at https://syncrowing-7d92f.web.app/delete-account.html. Both delete the user's workouts, training plans and user document, then the Firebase Auth user; a failed run can be retried.
+- **Production Firestore rules**: a user can read their own data and delete their own `users/{uid}/**`; clients cannot create or update documents. **Cloud backup of new data is therefore paused**; restoring existing cloud data still works. Enabling writes safely is on the roadmap.
+- **Hosting**: `web/public` is served by Firebase Hosting (`firebase.json`) and by GitHub Pages.
+
+## 8. Google Play release preparation
 
 The app targets Android 16 (API 36). Strava token exchange and refresh use a hosted backend;
 new builds do not embed the client secret. GitHub releases require a signed, verified APK;
