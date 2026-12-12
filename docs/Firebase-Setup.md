@@ -42,7 +42,7 @@ Each profile has its own Firebase identity (its own Google account). The app ref
 ## Account deletion (free Spark plan, no backend)
 
 - **In the app**: profile editor, "Delete cloud account". The user re-authenticates with Google, then the app deletes `workouts`, `training_plans` and the `users/{uid}` document, then the Firebase Auth user. Local data is kept.
-- **On the web**: https://syncrowing-7d92f.web.app/delete-account.html (Firebase JS SDK, Google sign-in, same order). Sources are in `web/public/`; deploy via Firebase Hosting (`firebase.json`).
+- **On the web**: https://syncrow.ing/delete-account.html (Firebase JS SDK, Google sign-in, same order). Sources are in `web/public/`; deploy via Firebase Hosting (`firebase.json`).
 - Documents are deleted before the Auth user, so a failed run is simply retried while the user still exists.
 - Authorized domains must include `syncrowing-7d92f.web.app`; the Google sign-in provider must be enabled.
 - Cloud Functions, Eventarc, Scheduler or a second database are not used and are not needed.
