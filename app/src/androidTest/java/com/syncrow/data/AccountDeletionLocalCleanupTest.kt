@@ -1,0 +1,90 @@
+package com.syncrow.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.syncrow.data.db.SyncRowDatabase
+import com.syncrow.data.db.TrainingPlan
+import com.syncrow.data.db.User
+import com.syncrow.data.db.Workout
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AccountDeletionLocalCleanupTest {
+  private val context = ApplicationProvider.getApplicationContext<Context>()
+  private val prefs by lazy {
+    context.getSharedPreferences("account_deletion_local_test", Context.MODE_PRIVATE)
+  }
+  private lateinit var db: SyncRowDatabase
+
+  @Before
+  fun setup() {
+    prefs.edit().clear().commit()
+    db = Room.inMemoryDatabaseBuilder(context, SyncRowDatabase::class.java).build()
+  }
+
+  @After
+  fun cleanup() {
+    db.close()
+    prefs.edit().clear().commit()
+  }
+
+  @Test
+  fun removesOnlyConfirmedProfilesAndTheirWorkouts() = runBlocking {
+    val first = db.userDao().insertUser(User(name = "First", firebaseUid = "uid"))
+    val second = db.userDao().insertUser(User(name = "Second", firebaseUid = "uid"))
+    val other = db.userDao().insertUser(User(name = "Other", firebaseUid = "other-uid"))
+    val workout = db.workoutDao().insertWorkout(Workout(userId = first, startTime = 1))
+    val otherWorkout = db.workoutDao().insertWorkout(Workout(userId = other, startTime = 2))
+    val plan =
+      db
+        .trainingDao()
+        .insertTrainingPlan(
+          TrainingPlan(name = "Shared", description = "", difficulty = "", intensity = "")
+        )
+    prefs
+      .edit()
+      .putLong(ProfilePreferences.LAST_USER_ID, other)
+      .putString("${ProfilePreferences.ROWER_PREFIX}$first", "first")
+      .putString("${ProfilePreferences.ROWER_PREFIX}$other", "other")
+      .commit()
+    val entry = AccountDeletionJournal.Entry("uid", "a".repeat(43), listOf(first, second))
+    val cleanup = AccountDeletionLocalCleanup(db, prefs)
+
+    cleanup.deleteProfiles(entry)
+    cleanup.deleteProfiles(entry)
+
+    assertNull(db.userDao().getUserById(first))
+    assertNull(db.userDao().getUserById(second))
+    assertNotNull(db.userDao().getUserById(other))
+    assertNull(db.workoutDao().getWorkoutById(workout))
+    assertNotNull(db.workoutDao().getWorkoutById(otherWorkout))
+    assertNotNull(db.trainingDao().getPlanByIdSync(plan))
+    assertNull(prefs.getString("${ProfilePreferences.ROWER_PREFIX}$first", null))
+    assertEquals("other", prefs.getString("${ProfilePreferences.ROWER_PREFIX}$other", null))
+    assertEquals(other, prefs.getLong(ProfilePreferences.LAST_USER_ID, -1))
+  }
+
+  @Test
+  fun changedAccountAbortsBeforeDeletingAnyProfile() = runBlocking {
+    val first = db.userDao().insertUser(User(name = "First", firebaseUid = "uid"))
+    val changed = db.userDao().insertUser(User(name = "Changed", firebaseUid = "new-uid"))
+    val entry = AccountDeletionJournal.Entry("uid", "a".repeat(43), listOf(first, changed))
+    val cleanup = AccountDeletionLocalCleanup(db, prefs)
+
+    assertThrows(IllegalStateException::class.java) {
+      runBlocking { cleanup.deleteProfiles(entry) }
+    }
+    assertEquals(2, db.userDao().getAllUsers().first().size)
+  }
+}

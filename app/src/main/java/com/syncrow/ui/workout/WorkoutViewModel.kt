@@ -19,6 +19,7 @@ import com.polidea.rxandroidble3.exceptions.BleScanException
 import com.polidea.rxandroidble3.scan.ScanSettings
 import com.syncrow.R
 import com.syncrow.data.CloudSyncManager
+import com.syncrow.data.ProfilePreferences
 import com.syncrow.data.StravaRepository
 import com.syncrow.data.db.*
 import com.syncrow.hal.IHeartRateMonitor
@@ -97,10 +98,11 @@ class WorkoutViewModel(
   private val cloudSyncManager: CloudSyncManager
 ) : AndroidViewModel(application) {
 
-  private val prefs = application.getSharedPreferences("syncrow_prefs", Context.MODE_PRIVATE)
-  private val KEY_LAST_USER_ID = "last_user_id"
-  private val KEY_ROWER_PREFIX = "rower_addr_"
-  private val KEY_HRM_PREFIX = "hrm_addr_"
+  private val prefs =
+    application.getSharedPreferences(ProfilePreferences.NAME, Context.MODE_PRIVATE)
+  private val KEY_LAST_USER_ID = ProfilePreferences.LAST_USER_ID
+  private val KEY_ROWER_PREFIX = ProfilePreferences.ROWER_PREFIX
+  private val KEY_HRM_PREFIX = ProfilePreferences.HRM_PREFIX
 
   private val FTMS_SERVICE_UUID = UUID.fromString("00001826-0000-1000-8000-00805f9b34fb")
   private val HRM_SERVICE_UUID = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb")

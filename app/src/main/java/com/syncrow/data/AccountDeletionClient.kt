@@ -48,9 +48,9 @@ class AccountDeletionClient(
     }
   }
 
-  suspend fun start(uid: String, freshIdToken: String): Status {
+  suspend fun start(uid: String, profileIds: List<Long>, freshIdToken: String): Status {
     require(freshIdToken.isNotEmpty())
-    val receipt = journal.begin(uid).receipt
+    val receipt = journal.begin(uid, profileIds).receipt
     val response =
       api.delete(endpoint, "Bearer $freshIdToken", AccountDeletionRequest(receipt = receipt))
     if (!response.isSuccessful)

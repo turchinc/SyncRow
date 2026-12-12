@@ -14,11 +14,15 @@ import java.util.Base64
  * directory must be app-private and excluded from Android backup.
  */
 class AccountDeletionJournal(private val directory: File) {
-  data class Entry(val uid: String, val receipt: String) {
+  data class Entry(val uid: String, val receipt: String, val profileIds: List<Long>) {
     override fun toString() = "Entry([redacted])"
   }
 
-  private data class StoredEntry(val uid: String?, val receipt: String?)
+  private data class StoredEntry(
+    val uid: String?,
+    val receipt: String?,
+    val profileIds: List<Long?>?
+  )
 
   companion object {
     private val lock = Any()
@@ -40,24 +44,30 @@ class AccountDeletionJournal(private val directory: File) {
     if (
       entry == null ||
         entry.uid.isNullOrEmpty() ||
-        entry.receipt?.matches(Regex("[A-Za-z0-9_-]{43}")) != true
+        entry.receipt?.matches(Regex("[A-Za-z0-9_-]{43}")) != true ||
+        entry.profileIds == null ||
+        entry.profileIds.any { it == null || it <= 0 } ||
+        entry.profileIds.distinct().size != entry.profileIds.size
     ) {
       throw IOException("Invalid account deletion journal")
     }
-    return Entry(entry.uid, entry.receipt)
+    return Entry(entry.uid, entry.receipt, entry.profileIds.filterNotNull())
   }
 
-  fun begin(uid: String): Entry =
+  fun begin(uid: String, profileIds: List<Long>): Entry =
     synchronized(lock) {
       require(uid.isNotEmpty())
+      require(profileIds.all { it > 0 } && profileIds.distinct().size == profileIds.size)
       val existing = loadLocked()
       if (existing != null) {
         check(existing.uid == uid) { "Another account deletion is pending" }
+        check(existing.profileIds == profileIds) { "Account deletion profiles changed" }
         return existing
       }
       val random = ByteArray(32)
       SecureRandom().nextBytes(random)
-      val entry = Entry(uid, Base64.getUrlEncoder().withoutPadding().encodeToString(random))
+      val entry =
+        Entry(uid, Base64.getUrlEncoder().withoutPadding().encodeToString(random), profileIds)
       val temp = File.createTempFile("account-deletion-", ".tmp", directory)
       try {
         FileOutputStream(temp).use { stream ->

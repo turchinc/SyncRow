@@ -51,21 +51,26 @@ class AccountDeletionClientTest {
     val client = AccountDeletionClient("https://example.com/delete", api, journal)
     api.deletion = Response.error(503, "{}".toResponseBody("application/json".toMediaType()))
 
-    assertThrows(IOException::class.java) { runBlocking { client.start("user-1", "token") } }
+    assertThrows(IOException::class.java) {
+      runBlocking { client.start("user-1", listOf(1), "token") }
+    }
     assertNotNull(journal.load())
     assertEquals(journal.load()?.receipt, api.sent?.receipt)
     assertEquals(AccountDeletionClient.Status.COMPLETE, client.status())
     assertEquals("Receipt ${journal.load()?.receipt}", api.receiptAuthorization)
     assertNotNull(journal.load())
     api.deletion = Response.success(AccountDeletionResponse("deleted"))
-    assertEquals(AccountDeletionClient.Status.COMPLETE, client.start("user-1", "new-token"))
+    assertEquals(
+      AccountDeletionClient.Status.COMPLETE,
+      client.start("user-1", listOf(1), "new-token")
+    )
     assertEquals(journal.load()?.receipt, api.sent?.receipt)
   }
 
   @Test
   fun incompleteAndMissingStatusAreNotReportedAsComplete() = runBlocking {
     val journal = AccountDeletionJournal(folder.newFolder())
-    journal.begin("user-1")
+    journal.begin("user-1", listOf(1))
     val api = Api()
     val client = AccountDeletionClient("https://example.com/delete", api, journal)
 
@@ -86,7 +91,9 @@ class AccountDeletionClientTest {
         api,
         AccountDeletionJournal(folder.newFolder())
       )
-    assertThrows(IOException::class.java) { runBlocking { client.start("user-1", "token") } }
+    assertThrows(IOException::class.java) {
+      runBlocking { client.start("user-1", listOf(1), "token") }
+    }
   }
 
   @Test

@@ -4,9 +4,10 @@ This service is not deployed or connected to an app or website. Do not enable it
 until the entire deletion flow, including recovery and local-data handling, is
 implemented and verified.
 
-Android has an unconnected request client and a no-backup receipt journal. They
-do not expose a deletion button or perform local cleanup. Integration must
-recover a pending journal at startup, stop all relevant sync safely, handle
+Android has an unconnected request client, a no-backup receipt and profile-ID
+journal, and a local cleanup helper. They do not expose a deletion button or
+run cleanup automatically. Integration must recover a pending journal at
+startup, stop all relevant sync and profile switching safely, handle
 reauthentication and clean up affected local profiles before clearing the
 journal. A `not_found` status does not establish that deletion succeeded.
 
