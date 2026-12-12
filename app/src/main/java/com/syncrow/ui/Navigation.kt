@@ -63,6 +63,8 @@ fun SyncRowNavGraph(viewModel: WorkoutViewModel, onQuit: () -> Unit) {
         )
     )
 
+  AnalyticsConsentDialog(app.analyticsConsent)
+
   NavHost(navController = navController, startDestination = Screen.Home.route) {
     composable(Screen.Home.route) {
       HomeScreen(
@@ -141,7 +143,9 @@ fun SyncRowNavGraph(viewModel: WorkoutViewModel, onQuit: () -> Unit) {
         }
       )
     }
-    composable(Screen.About.route) { AboutScreen(onBack = { navController.popBackStack() }) }
+    composable(Screen.About.route) {
+      AboutScreen(onBack = { navController.popBackStack() }, consent = app.analyticsConsent)
+    }
     composable(
       route = Screen.WorkoutDetail.route,
       arguments = listOf(navArgument("workoutId") { type = NavType.LongType })

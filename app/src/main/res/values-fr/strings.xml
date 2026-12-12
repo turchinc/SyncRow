@@ -247,4 +247,9 @@
     <string name="cloud_delete_failed">Le compte cloud n\'a pas pu être supprimé. Rien n\'a changé sur cet appareil ; tu peux réessayer.</string>
     <string name="profile_sign_in_needed">Connecte-toi avec Google pour synchroniser ce profil avec son propre compte.</string>
     <string name="profile_wrong_account">Ce compte Google appartient à un autre profil ou ne correspond pas à celui-ci. Rien n\'a été synchronisé.</string>
+    <string name="analytics_title">Partager des statistiques anonymes (appareil et pays)</string>
+    <string name="analytics_prompt">Aide à améliorer SyncRow : partage les modèles de rameur et de ceinture cardiaque que tu utilises, la version de l\'app, ainsi que ton pays et ton modèle de téléphone (rapports standard de Google). Aucun nom, entraînement, donnée de santé ni adresse Bluetooth. Désactivé tant que tu n\'acceptes pas ; tu peux le couper à tout moment dans À propos.</string>
+    <string name="analytics_detail">Modèles, version de l\'app, pays et type de téléphone uniquement. Désactivé par défaut.</string>
+    <string name="analytics_yes">Partager</string>
+    <string name="analytics_no">Non merci</string>
 </resources>
