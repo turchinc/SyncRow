@@ -215,6 +215,32 @@
     <string name="cloud_sign_in_failed">Google-Anmeldung fehlgeschlagen. Bitte versuche es erneut.</string>
     <string name="cloud_link_failed">Konto konnte nicht verknüpft werden: %1$s</string>
 
+    <string name="account_deletion_title">Konto löschen</string>
+    <string name="account_deletion_intro">Lösche dein Cloud-Konto und die zugehörigen lokalen Profile dauerhaft.</string>
+    <string name="account_deletion_unavailable">Die Kontolöschung ist noch nicht verfügbar. Es kann keine Anfrage gesendet werden.</string>
+    <string name="account_deletion_no_account">Es ist kein unterstütztes Cloud-Konto mit identifizierenden Angaben verfügbar.</string>
+    <string name="account_deletion_working">Dein Konto wird geprüft oder gelöscht…</string>
+    <string name="account_deletion_pending">Eine Löschanfrage steht aus. Prüfe ihren Status, bevor du App-Daten entfernst.</string>
+    <string name="account_deletion_in_progress">Die Löschung läuft. Lass die App installiert und prüfe später erneut.</string>
+    <string name="account_deletion_not_found">Keine Löschung gefunden. Sie ist nicht bestätigt; prüfe erneut oder versuche es mit demselben Konto.</string>
+    <string name="account_deletion_failed">Die Löschung konnte nicht bestätigt werden. Lass die App installiert und prüfe den Status oder versuche es mit demselben Konto erneut.</string>
+    <string name="account_deletion_complete">Kontolöschung und lokale Bereinigung abgeschlossen.</string>
+    <string name="account_deletion_button">Konto löschen</string>
+    <string name="account_deletion_check_status">Löschstatus prüfen</string>
+    <string name="account_deletion_confirm_title">Dieses Konto dauerhaft löschen?</string>
+    <string name="account_deletion_anonymous">Konto: anonymes Konto auf diesem Gerät.</string>
+    <string name="account_deletion_account">Konto: %1$s</string>
+    <string name="account_deletion_google_account">Google-Konto</string>
+    <string name="account_deletion_cloud_warning">Das Cloud-Konto und alle zugehörigen SyncRow-Cloud-Daten werden dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="account_deletion_local_warning">Alle mit diesem Konto verknüpften lokalen Profile und ihre Workouts werden von diesem Gerät gelöscht. Andere Profile und gemeinsam genutzte lokale Trainingspläne bleiben erhalten.</string>
+    <string name="account_deletion_no_local_profiles">Derzeit sind keine lokalen Profile mit diesem Konto verknüpft.</string>
+    <string name="account_deletion_profiles">Zu löschende lokale Profile:</string>
+    <string name="account_deletion_retention_warning">Strava-Aktivitäten werden nicht gelöscht. Für Sicherungen, Protokolle und bereits erhobene Analysedaten können andere Aufbewahrungsfristen gelten.</string>
+    <string name="account_deletion_understand">Ich verstehe, dass diese Löschung dauerhaft ist.</string>
+    <string name="account_deletion_finish_workout">Beende dein Training, bevor du die Kontolöschung verwaltest.</string>
+    <string name="account_deletion_new_profile">Neues Profil</string>
+    <string name="account_deletion_identity_unavailable">Das ursprüngliche Konto konnte auf diesem Gerät nicht überprüft werden; ein erneuter Versuch ist daher nicht verfügbar. Lass die App installiert und prüfe den Status später. Ein anonymes Konto kann nicht wiederhergestellt werden, wenn seine Zugangsdaten auf dem Gerät verloren gehen.</string>
+
     <!-- Training Plan Messages -->
     <string name="training_plan_imported">Trainingsplan erfolgreich importiert!</string>
     <string name="training_plan_import_failed">Trainingsplan konnte nicht importiert werden. Bitte überprüfe das Dateiformat.</string>

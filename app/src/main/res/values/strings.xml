@@ -215,6 +215,32 @@
     <string name="cloud_sign_in_failed">Google sign-in failed. Please try again.</string>
     <string name="cloud_link_failed">Failed to link account: %1$s</string>
 
+    <string name="account_deletion_title">Delete account</string>
+    <string name="account_deletion_intro">Permanently delete your cloud account and the local profiles associated with it.</string>
+    <string name="account_deletion_unavailable">Account deletion is not available yet. No request can be sent.</string>
+    <string name="account_deletion_no_account">No supported cloud account with identifying details is available.</string>
+    <string name="account_deletion_working">Checking or deleting your account…</string>
+    <string name="account_deletion_pending">A deletion request is pending. Check its status before removing app data.</string>
+    <string name="account_deletion_in_progress">Deletion is in progress. Keep the app installed and check again later.</string>
+    <string name="account_deletion_not_found">Deletion was not found. It is not confirmed; check again or retry with the same account.</string>
+    <string name="account_deletion_failed">Deletion could not be confirmed. Keep the app installed and check the status or retry with the same account.</string>
+    <string name="account_deletion_complete">Account deletion and local cleanup completed.</string>
+    <string name="account_deletion_button">Delete account</string>
+    <string name="account_deletion_check_status">Check deletion status</string>
+    <string name="account_deletion_confirm_title">Permanently delete this account?</string>
+    <string name="account_deletion_anonymous">Account: anonymous account on this device.</string>
+    <string name="account_deletion_account">Account: %1$s</string>
+    <string name="account_deletion_google_account">Google account</string>
+    <string name="account_deletion_cloud_warning">The cloud account and all its SyncRow cloud records will be permanently deleted. This cannot be undone.</string>
+    <string name="account_deletion_local_warning">All local profiles linked to this account and their workouts will be deleted from this device. Other profiles and shared local training plans remain.</string>
+    <string name="account_deletion_no_local_profiles">No local profiles are currently linked to this account.</string>
+    <string name="account_deletion_profiles">Local profiles to delete:</string>
+    <string name="account_deletion_retention_warning">Strava activities are not deleted. Backups, logs and previously collected analytics may have different retention periods.</string>
+    <string name="account_deletion_understand">I understand this deletion is permanent.</string>
+    <string name="account_deletion_finish_workout">Finish your workout before managing account deletion.</string>
+    <string name="account_deletion_new_profile">New profile</string>
+    <string name="account_deletion_identity_unavailable">The original account could not be verified on this device, so retry is unavailable. Keep the app installed and check the status later. Anonymous accounts cannot be recovered after their device credentials are lost.</string>
+
     <!-- Training Plan Messages -->
     <string name="training_plan_imported">Training plan imported successfully!</string>
     <string name="training_plan_import_failed">Failed to import training plan. Please check the file format.</string>

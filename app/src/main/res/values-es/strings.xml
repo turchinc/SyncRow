@@ -215,6 +215,32 @@
     <string name="cloud_sign_in_failed">No se pudo iniciar sesión con Google. Inténtalo de nuevo.</string>
     <string name="cloud_link_failed">Error al vincular la cuenta: %1$s</string>
 
+    <string name="account_deletion_title">Eliminar cuenta</string>
+    <string name="account_deletion_intro">Elimina permanentemente tu cuenta en la nube y los perfiles locales asociados.</string>
+    <string name="account_deletion_unavailable">La eliminación de cuenta aún no está disponible. No se puede enviar ninguna solicitud.</string>
+    <string name="account_deletion_no_account">No hay ninguna cuenta en la nube compatible con datos de identificación disponible.</string>
+    <string name="account_deletion_working">Comprobando o eliminando tu cuenta…</string>
+    <string name="account_deletion_pending">Hay una solicitud de eliminación pendiente. Comprueba su estado antes de borrar los datos de la aplicación.</string>
+    <string name="account_deletion_in_progress">La eliminación está en curso. Mantén la aplicación instalada y comprueba el estado más tarde.</string>
+    <string name="account_deletion_not_found">No se encontró la eliminación. No está confirmada; comprueba de nuevo o reintenta con la misma cuenta.</string>
+    <string name="account_deletion_failed">No se pudo confirmar la eliminación. Mantén la aplicación instalada y comprueba el estado o reintenta con la misma cuenta.</string>
+    <string name="account_deletion_complete">Eliminación de la cuenta y limpieza local completadas.</string>
+    <string name="account_deletion_button">Eliminar cuenta</string>
+    <string name="account_deletion_check_status">Comprobar estado de eliminación</string>
+    <string name="account_deletion_confirm_title">¿Eliminar esta cuenta permanentemente?</string>
+    <string name="account_deletion_anonymous">Cuenta: cuenta anónima en este dispositivo.</string>
+    <string name="account_deletion_account">Cuenta: %1$s</string>
+    <string name="account_deletion_google_account">Cuenta de Google</string>
+    <string name="account_deletion_cloud_warning">La cuenta y todos sus datos de SyncRow en la nube se eliminarán permanentemente. No se puede deshacer.</string>
+    <string name="account_deletion_local_warning">Todos los perfiles locales vinculados a esta cuenta y sus entrenamientos se eliminarán de este dispositivo. Los demás perfiles y los planes locales compartidos se conservarán.</string>
+    <string name="account_deletion_no_local_profiles">Actualmente no hay perfiles locales vinculados a esta cuenta.</string>
+    <string name="account_deletion_profiles">Perfiles locales que se eliminarán:</string>
+    <string name="account_deletion_retention_warning">Las actividades de Strava no se eliminan. Las copias de seguridad, registros y análisis anteriores pueden tener otros plazos de conservación.</string>
+    <string name="account_deletion_understand">Entiendo que esta eliminación es permanente.</string>
+    <string name="account_deletion_finish_workout">Termina tu entrenamiento antes de gestionar la eliminación de la cuenta.</string>
+    <string name="account_deletion_new_profile">Nuevo perfil</string>
+    <string name="account_deletion_identity_unavailable">No se pudo verificar la cuenta original en este dispositivo, por lo que no puedes reintentar. Mantén la aplicación instalada y comprueba el estado más tarde. Una cuenta anónima no se puede recuperar si se pierden sus credenciales del dispositivo.</string>
+
     <!-- Training Plan Messages -->
     <string name="training_plan_imported">¡Plan de entrenamiento importado con éxito!</string>
     <string name="training_plan_import_failed">Error al importar el plan de entrenamiento. Comprueba el formato del archivo.</string>

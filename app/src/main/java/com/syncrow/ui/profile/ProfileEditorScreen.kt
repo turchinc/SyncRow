@@ -1,8 +1,10 @@
 package com.syncrow.ui.profile
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -26,6 +28,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.syncrow.BuildConfig
 import com.syncrow.R
+import com.syncrow.ui.workout.SessionState
 import com.syncrow.ui.workout.WorkoutViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,7 +37,16 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
   val user by viewModel.currentUser.collectAsState()
   val isCloudPermanent by viewModel.isCloudPermanent.collectAsState()
   val useConcept2Watts by viewModel.useConcept2Watts.collectAsState()
+  val deletionTarget by viewModel.deletionTarget.collectAsState()
+  val deletionPending by viewModel.deletionPending.collectAsState()
+  val deletionBusy by viewModel.deletionBusy.collectAsState()
+  val deletionStatus by viewModel.deletionStatus.collectAsState()
+  val accountLinkBusy by viewModel.accountLinkBusy.collectAsState()
+  val sessionState by viewModel.sessionState.collectAsState()
+  val workoutStarting by viewModel.workoutStarting.collectAsState()
   val context = LocalContext.current
+
+  BackHandler(enabled = deletionBusy) {}
 
   if (user == null) {
     onBack()
@@ -89,6 +101,18 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
     googleSignInLauncher.launch(client.signInIntent)
   }
 
+  val deletionGoogleSignInLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+      try {
+        val account =
+          GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java)
+        viewModel.finishDeletionGoogleSignIn(account.idToken)
+      } catch (e: ApiException) {
+        Log.w("AccountDeletion", "Google reauthentication failed: ${e.statusCode}")
+        viewModel.finishDeletionGoogleSignIn(null)
+      }
+    }
+
   val onConnectStrava: () -> Unit = {
     val clientId = BuildConfig.STRAVA_CLIENT_ID.replace("\"", "").trim()
     val redirectUri = "syncrow://strava-auth"
@@ -117,12 +141,13 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
       TopAppBar(
         title = { Text(stringResource(R.string.cd_edit_profile)) },
         navigationIcon = {
-          IconButton(onClick = onBack) {
+          IconButton(onClick = onBack, enabled = !deletionBusy) {
             Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.cd_back))
           }
         },
         actions = {
           TextButton(
+            enabled = !deletionBusy && !deletionPending,
             onClick = {
               viewModel.updateCurrentUser(
                 currentUser.copy(
@@ -359,7 +384,7 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
               if (!isCloudPermanent) {
                 Button(
                   onClick = onSignInGoogle,
-                  enabled = currentUser.cloudSyncEnabled,
+                  enabled = currentUser.cloudSyncEnabled && !deletionBusy && !deletionPending,
                   modifier = Modifier.fillMaxWidth(),
                   colors =
                     ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
@@ -408,6 +433,40 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
 
       HorizontalDivider()
 
+      AccountDeletionSection(
+        available = viewModel.accountDeletionAvailable,
+        target = deletionTarget,
+        hasPendingReceipt = deletionPending,
+        busy = deletionBusy,
+        status = deletionStatus,
+        workoutActive = sessionState != SessionState.IDLE || workoutStarting,
+        accountLinking = accountLinkBusy,
+        onDelete = { target ->
+          if (viewModel.beginAccountDeletion(target)) {
+            if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) {
+              viewModel.finishDeletionGoogleSignIn(null)
+            } else {
+              val options =
+                GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                  .requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                  .requestEmail()
+                  .build()
+              try {
+                deletionGoogleSignInLauncher.launch(
+                  GoogleSignIn.getClient(context, options).signInIntent
+                )
+              } catch (e: ActivityNotFoundException) {
+                Log.w("AccountDeletion", "Google reauthentication is unavailable")
+                viewModel.finishDeletionGoogleSignIn(null)
+              }
+            }
+          }
+        },
+        onCheckStatus = viewModel::checkAccountDeletionStatus
+      )
+
+      HorizontalDivider()
+
       // Strava Section
       Text(
         stringResource(R.string.label_strava_settings),
@@ -418,6 +477,7 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
       if (currentUser.stravaToken == null) {
         Button(
           onClick = onConnectStrava,
+          enabled = !deletionBusy && !deletionPending,
           modifier = Modifier.fillMaxWidth(),
           colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFC4C02))
         ) {
@@ -446,6 +506,7 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
 
         OutlinedButton(
           onClick = { viewModel.disconnectStrava() },
+          enabled = !deletionBusy && !deletionPending,
           modifier = Modifier.fillMaxWidth(),
           colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFC4C02))
         ) {

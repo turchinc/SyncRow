@@ -18,6 +18,11 @@ import com.polidea.rxandroidble3.RxBleClient
 import com.polidea.rxandroidble3.exceptions.BleScanException
 import com.polidea.rxandroidble3.scan.ScanSettings
 import com.syncrow.R
+import com.syncrow.SyncRowApplication
+import com.syncrow.data.AccountDeletionClient
+import com.syncrow.data.AccountDeletionJournal
+import com.syncrow.data.AccountDeletionLocalCleanup
+import com.syncrow.data.AccountDeletionOrchestrator
 import com.syncrow.data.CloudSyncManager
 import com.syncrow.data.ProfilePreferences
 import com.syncrow.data.StravaRepository
@@ -27,9 +32,13 @@ import com.syncrow.hal.IRowingMachine
 import com.syncrow.hal.RowerMetrics
 import com.syncrow.hal.ble.BleHeartRateMonitor
 import com.syncrow.hal.ble.FtmsRowingMachine
+import com.syncrow.ui.profile.AccountDeletionProfile
+import com.syncrow.ui.profile.AccountDeletionTarget
+import com.syncrow.ui.profile.AccountDeletionUiStatus
 import com.syncrow.util.DataSmoother
 import com.syncrow.util.PlanExchange
 import java.util.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -121,6 +130,8 @@ class WorkoutViewModel(
 
   private val _sessionState = MutableStateFlow(SessionState.IDLE)
   val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
+  private val _workoutStarting = MutableStateFlow(false)
+  val workoutStarting: StateFlow<Boolean> = _workoutStarting.asStateFlow()
 
   private val _elapsedSeconds = MutableStateFlow(0)
   val elapsedSeconds: StateFlow<Int> = _elapsedSeconds.asStateFlow()
@@ -161,6 +172,38 @@ class WorkoutViewModel(
   private val _isCloudPermanent = MutableStateFlow(false)
   val isCloudPermanent: StateFlow<Boolean> = _isCloudPermanent.asStateFlow()
 
+  // Deliberately disabled until the deletion service and its recovery path are deployed.
+  private val accountDeletionEndpoint = ""
+  val accountDeletionAvailable = accountDeletionEndpoint.isNotBlank()
+  private val deletionAuth = FirebaseAuth.getInstance()
+  private val deletionJournal = AccountDeletionJournal(application.noBackupFilesDir)
+  private val _deletionTarget = MutableStateFlow<AccountDeletionTarget?>(null)
+  val deletionTarget: StateFlow<AccountDeletionTarget?> = _deletionTarget.asStateFlow()
+  private val _deletionPending = MutableStateFlow(false)
+  val deletionPending: StateFlow<Boolean> = _deletionPending.asStateFlow()
+  private var deletionPendingUid: String? = null
+  private val _deletionBusy = MutableStateFlow(false)
+  val deletionBusy: StateFlow<Boolean> = _deletionBusy.asStateFlow()
+  private val _accountLinkBusy = MutableStateFlow(false)
+  val accountLinkBusy: StateFlow<Boolean> = _accountLinkBusy.asStateFlow()
+  private val _deletionStatus = MutableStateFlow(AccountDeletionUiStatus.NONE)
+  val deletionStatus: StateFlow<AccountDeletionUiStatus> = _deletionStatus.asStateFlow()
+  private var deletionUsers: List<User> = emptyList()
+  private var confirmedDeletionTarget: AccountDeletionTarget? = null
+  private val deletionAuthListener = FirebaseAuth.AuthStateListener { refreshDeletionTarget() }
+
+  private val deletionOrchestrator: AccountDeletionOrchestrator by lazy {
+    val app = getApplication<SyncRowApplication>()
+    AccountDeletionOrchestrator(
+      deletionAuth,
+      app.database,
+      cloudSyncManager,
+      AccountDeletionClient.create(app, accountDeletionEndpoint),
+      deletionJournal,
+      AccountDeletionLocalCleanup(app.database, prefs)
+    )
+  }
+
   private val _useConcept2Watts = MutableStateFlow(prefs.getBoolean("use_concept2_watts", true))
   val useConcept2Watts: StateFlow<Boolean> = _useConcept2Watts.asStateFlow()
 
@@ -184,6 +227,14 @@ class WorkoutViewModel(
   private var splitStartTimeMillis = 0L
 
   init {
+    refreshDeletionPending()
+    deletionAuth.addAuthStateListener(deletionAuthListener)
+    viewModelScope.launch {
+      allUsers.collect {
+        deletionUsers = it
+        refreshDeletionTarget()
+      }
+    }
     loadUser()
     (rowingMachine as? FtmsRowingMachine)?.useConcept2Watts = _useConcept2Watts.value
 
@@ -208,6 +259,7 @@ class WorkoutViewModel(
 
   override fun onCleared() {
     super.onCleared()
+    deletionAuth.removeAuthStateListener(deletionAuthListener)
     toneGenerator.release()
     textToSpeech?.shutdown()
   }
@@ -386,11 +438,12 @@ class WorkoutViewModel(
   private fun loadUser() {
     viewModelScope.launch {
       val users = allUsers.first()
+      if (_deletionBusy.value) return@launch
 
       if (users.isEmpty()) {
         val defaultId = userDao.insertUser(User(name = "Chris"))
         val user = userDao.getUserById(defaultId)
-        setCurrentUserInternal(user)
+        if (!_deletionBusy.value) setCurrentUserInternal(user)
       } else {
         val lastUserId = prefs.getLong(KEY_LAST_USER_ID, -1L)
         val user =
@@ -399,12 +452,17 @@ class WorkoutViewModel(
           } else {
             users.first()
           }
-        setCurrentUserInternal(user)
+        if (!_deletionBusy.value) setCurrentUserInternal(user)
       }
     }
   }
 
-  private fun setCurrentUserInternal(user: User?, forceRestore: Boolean = false) {
+  private fun setCurrentUserInternal(
+    user: User?,
+    forceRestore: Boolean = false,
+    allowSync: Boolean = true
+  ) {
+    if (allowSync && _deletionBusy.value) return
     _currentUser.value = user
     user?.let { u ->
       prefs.edit { putLong(KEY_LAST_USER_ID, u.id) }
@@ -415,16 +473,20 @@ class WorkoutViewModel(
       _selectedHrmAddress.value = prefs.getString("$KEY_HRM_PREFIX${u.id}", null)
 
       // Trigger cloud sync check and automatic restore if enabled
-      viewModelScope.launch {
-        cloudSyncManager.updateSyncStatus(u)
-        if (_currentUser.value == u) {
-          _currentUser.value = userDao.getUserById(u.id)
-        }
-        val auth = FirebaseAuth.getInstance()
-        _isCloudPermanent.value = auth.currentUser?.let { !it.isAnonymous } ?: false
+      if (!allowSync) {
+        _isCloudPermanent.value = deletionAuth.currentUser?.let { !it.isAnonymous } ?: false
+      } else {
+        viewModelScope.launch {
+          cloudSyncManager.updateSyncStatus(u)
+          if (_currentUser.value == u) {
+            _currentUser.value = userDao.getUserById(u.id)
+          }
+          val auth = FirebaseAuth.getInstance()
+          _isCloudPermanent.value = auth.currentUser?.let { !it.isAnonymous } ?: false
 
-        if (forceRestore && u.cloudSyncEnabled) {
-          restoreFromCloud(u)
+          if (forceRestore && u.cloudSyncEnabled) {
+            restoreFromCloud(u)
+          }
         }
       }
     }
@@ -436,10 +498,12 @@ class WorkoutViewModel(
   }
 
   fun addUser(name: String) {
+    if (deletionBlocksChanges()) return
     viewModelScope.launch { userDao.insertUser(User(name = name)) }
   }
 
   fun updateCurrentUser(user: User) {
+    if (deletionBlocksChanges()) return
     val oldSyncEnabled = _currentUser.value?.cloudSyncEnabled ?: false
     viewModelScope.launch {
       userDao.updateUser(user.copy(lastUpdated = System.currentTimeMillis()))
@@ -467,7 +531,9 @@ class WorkoutViewModel(
   }
 
   fun linkWithGoogle(idToken: String) {
+    if (deletionBlocksChanges() || _accountLinkBusy.value) return
     val user = _currentUser.value ?: return
+    _accountLinkBusy.value = true
     viewModelScope.launch {
       try {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
@@ -511,12 +577,171 @@ class WorkoutViewModel(
         _toastEvent.emit(
           ToastEvent.Resource(R.string.cloud_link_failed, listOf(e.message ?: "Unknown"))
         )
+      } finally {
+        _accountLinkBusy.value = false
       }
     }
   }
 
   fun switchUser(user: User) {
+    if (deletionBlocksChanges()) return
     setCurrentUserInternal(user, forceRestore = user.cloudSyncEnabled)
+  }
+
+  private fun refreshDeletionTarget() {
+    val user = deletionAuth.currentUser
+    val googleIdentity = user?.providerData?.firstOrNull { it.providerId == "google.com" }
+    val email = user?.email ?: googleIdentity?.email
+    _deletionTarget.value =
+      if (
+        user == null ||
+          (_deletionPending.value && deletionPendingUid != user.uid) ||
+          (!user.isAnonymous && (googleIdentity == null || email.isNullOrBlank()))
+      ) {
+        null
+      } else {
+        AccountDeletionTarget(
+          uid = user.uid,
+          accountLabel = email,
+          isAnonymous = user.isAnonymous,
+          profiles =
+            deletionUsers
+              .filter { it.firebaseUid == user.uid }
+              .sortedBy { it.id }
+              .map { AccountDeletionProfile(it.id, it.name) }
+        )
+      }
+  }
+
+  private fun refreshDeletionPending() {
+    try {
+      val entry = deletionJournal.load()
+      deletionPendingUid = entry?.uid
+      _deletionPending.value = entry != null
+    } catch (e: java.io.IOException) {
+      Log.e("AccountDeletion", "Cannot read deletion journal", e)
+      deletionPendingUid = null
+      _deletionPending.value = true
+      _deletionStatus.value = AccountDeletionUiStatus.FAILED
+    }
+    refreshDeletionTarget()
+  }
+
+  private fun deletionBlocksChanges(): Boolean {
+    if (!_deletionBusy.value && !_deletionPending.value) return false
+    val message =
+      if (_deletionBusy.value) R.string.account_deletion_working
+      else R.string.account_deletion_pending
+    viewModelScope.launch { _toastEvent.emit(ToastEvent.Resource(message)) }
+    return true
+  }
+
+  /** Returns true only when Google reauthentication must be launched by the UI. */
+  fun beginAccountDeletion(target: AccountDeletionTarget): Boolean {
+    if (
+      !accountDeletionAvailable ||
+        _deletionBusy.value ||
+        _accountLinkBusy.value ||
+        _workoutStarting.value ||
+        _sessionState.value != SessionState.IDLE ||
+        _deletionTarget.value != target
+    ) {
+      _deletionStatus.value = AccountDeletionUiStatus.FAILED
+      return false
+    }
+    confirmedDeletionTarget = target
+    _deletionBusy.value = true
+    _deletionStatus.value = AccountDeletionUiStatus.NONE
+    if (!target.isAnonymous) return true
+    performAccountDeletion(target, null)
+    return false
+  }
+
+  fun finishDeletionGoogleSignIn(idToken: String?) {
+    val target = confirmedDeletionTarget
+    if (target == null || idToken.isNullOrBlank()) {
+      confirmedDeletionTarget = null
+      _deletionBusy.value = false
+      _deletionStatus.value = AccountDeletionUiStatus.FAILED
+      return
+    }
+    performAccountDeletion(target, idToken)
+  }
+
+  private fun performAccountDeletion(target: AccountDeletionTarget, idToken: String?) {
+    viewModelScope.launch {
+      try {
+        val result =
+          deletionOrchestrator.start(target.uid, target.profiles.map { it.id }, idToken) { ids ->
+            replaceDeletedActiveProfile(ids)
+          }
+        applyDeletionResult(result)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e("AccountDeletion", "Account deletion failed: ${e.javaClass.simpleName}")
+        _deletionStatus.value = AccountDeletionUiStatus.FAILED
+      } finally {
+        confirmedDeletionTarget = null
+        refreshDeletionPending()
+        _deletionBusy.value = false
+      }
+    }
+  }
+
+  fun checkAccountDeletionStatus() {
+    if (
+      !accountDeletionAvailable ||
+        _deletionBusy.value ||
+        _accountLinkBusy.value ||
+        _workoutStarting.value ||
+        _sessionState.value != SessionState.IDLE ||
+        !_deletionPending.value
+    )
+      return
+    _deletionBusy.value = true
+    viewModelScope.launch {
+      try {
+        val result = deletionOrchestrator.resume { ids -> replaceDeletedActiveProfile(ids) }
+        applyDeletionResult(result)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e("AccountDeletion", "Deletion status failed: ${e.javaClass.simpleName}")
+        _deletionStatus.value = AccountDeletionUiStatus.FAILED
+      } finally {
+        refreshDeletionPending()
+        _deletionBusy.value = false
+      }
+    }
+  }
+
+  private suspend fun replaceDeletedActiveProfile(ids: List<Long>) {
+    _isCloudPermanent.value = deletionAuth.currentUser?.let { !it.isAnonymous } ?: false
+    if (_currentUser.value != null && _currentUser.value?.id !in ids) return
+    val users = allUsers.first()
+    val replacement =
+      users.firstOrNull()
+        ?: run {
+          val id =
+            userDao.insertUser(
+              User(
+                name =
+                  getApplication<Application>().getString(R.string.account_deletion_new_profile)
+              )
+            )
+          checkNotNull(userDao.getUserById(id))
+        }
+    setCurrentUserInternal(replacement, allowSync = false)
+  }
+
+  private fun applyDeletionResult(result: AccountDeletionOrchestrator.Result) {
+    _deletionStatus.value =
+      when (result) {
+        AccountDeletionOrchestrator.Result.COMPLETE -> AccountDeletionUiStatus.COMPLETE
+        AccountDeletionOrchestrator.Result.IN_PROGRESS -> AccountDeletionUiStatus.IN_PROGRESS
+        AccountDeletionOrchestrator.Result.NOT_FOUND -> AccountDeletionUiStatus.NOT_FOUND
+      }
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -532,6 +757,7 @@ class WorkoutViewModel(
   }
 
   fun deleteWorkout(workoutId: Long) {
+    if (deletionBlocksChanges()) return
     val user = _currentUser.value ?: return
     viewModelScope.launch {
       val workout = workoutDao.getWorkoutById(workoutId)
@@ -546,6 +772,7 @@ class WorkoutViewModel(
   }
 
   fun deleteWorkouts(workoutIds: List<Long>) {
+    if (deletionBlocksChanges()) return
     val user = _currentUser.value ?: return
     viewModelScope.launch {
       workoutIds.forEach { id ->
@@ -679,6 +906,7 @@ class WorkoutViewModel(
   }
 
   fun startWorkout() {
+    if (deletionBlocksChanges() || _workoutStarting.value) return
     if (_sessionState.value == SessionState.ROWING || _sessionState.value == SessionState.COUNTDOWN)
       return
     val user = _currentUser.value ?: return
@@ -690,29 +918,34 @@ class WorkoutViewModel(
       return
     }
 
+    _workoutStarting.value = true
     viewModelScope.launch {
-      if (_sessionState.value == SessionState.IDLE) {
-        val now = System.currentTimeMillis()
-        currentWorkoutId = workoutDao.insertWorkout(Workout(userId = user.id, startTime = now))
-        // Reset split counters
-        lastSplitTime = 0
-        lastSplitDistance = 0
-        splitCount = 0
-        splitStartTimeMillis = now
+      try {
+        if (_sessionState.value == SessionState.IDLE) {
+          val now = System.currentTimeMillis()
+          currentWorkoutId = workoutDao.insertWorkout(Workout(userId = user.id, startTime = now))
+          // Reset split counters
+          lastSplitTime = 0
+          lastSplitDistance = 0
+          splitCount = 0
+          splitStartTimeMillis = now
 
-        // Reset training progress if active
-        if (_trainingState.value.isActive) {
-          segmentStartTime = 0
-          segmentStartDistance = 0
+          // Reset training progress if active
+          if (_trainingState.value.isActive) {
+            segmentStartTime = 0
+            segmentStartDistance = 0
+          }
+
+          startCountdown()
+        } else if (_sessionState.value == SessionState.PAUSED) {
+          // Resume immediately from pause, no countdown
+          _sessionState.value = SessionState.ROWING
+          startTimer()
+          startMetricsCollection()
+          startRecording()
         }
-
-        startCountdown()
-      } else if (_sessionState.value == SessionState.PAUSED) {
-        // Resume immediately from pause, no countdown
-        _sessionState.value = SessionState.ROWING
-        startTimer()
-        startMetricsCollection()
-        startRecording()
+      } finally {
+        _workoutStarting.value = false
       }
     }
   }
@@ -1046,6 +1279,7 @@ class WorkoutViewModel(
   }
 
   fun disconnectStrava() {
+    if (deletionBlocksChanges()) return
     val user = _currentUser.value ?: return
     viewModelScope.launch {
       val updatedUser =

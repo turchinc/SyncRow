@@ -215,6 +215,32 @@
     <string name="cloud_sign_in_failed">La connexion Google a échoué. Réessaie.</string>
     <string name="cloud_link_failed">Échec de la liaison du compte : %1$s</string>
 
+    <string name="account_deletion_title">Supprimer le compte</string>
+    <string name="account_deletion_intro">Supprime définitivement ton compte cloud et les profils locaux qui y sont associés.</string>
+    <string name="account_deletion_unavailable">La suppression du compte n\'est pas encore disponible. Aucune demande ne peut être envoyée.</string>
+    <string name="account_deletion_no_account">Aucun compte cloud pris en charge avec des informations d\'identification n\'est disponible.</string>
+    <string name="account_deletion_working">Vérification ou suppression de ton compte…</string>
+    <string name="account_deletion_pending">Une demande de suppression est en attente. Vérifie son statut avant de supprimer les données de l\'application.</string>
+    <string name="account_deletion_in_progress">La suppression est en cours. Garde l\'application installée et vérifie plus tard.</string>
+    <string name="account_deletion_not_found">Aucune suppression trouvée. Elle n\'est pas confirmée ; vérifie à nouveau ou réessaie avec le même compte.</string>
+    <string name="account_deletion_failed">Impossible de confirmer la suppression. Garde l\'application installée et vérifie le statut ou réessaie avec le même compte.</string>
+    <string name="account_deletion_complete">Suppression du compte et nettoyage local terminés.</string>
+    <string name="account_deletion_button">Supprimer le compte</string>
+    <string name="account_deletion_check_status">Vérifier le statut de suppression</string>
+    <string name="account_deletion_confirm_title">Supprimer définitivement ce compte ?</string>
+    <string name="account_deletion_anonymous">Compte : compte anonyme sur cet appareil.</string>
+    <string name="account_deletion_account">Compte : %1$s</string>
+    <string name="account_deletion_google_account">Compte Google</string>
+    <string name="account_deletion_cloud_warning">Le compte cloud et toutes ses données SyncRow dans le cloud seront définitivement supprimés. Cette action est irréversible.</string>
+    <string name="account_deletion_local_warning">Tous les profils locaux liés à ce compte et leurs entraînements seront supprimés de cet appareil. Les autres profils et les plans d\'entraînement locaux partagés seront conservés.</string>
+    <string name="account_deletion_no_local_profiles">Aucun profil local n\'est actuellement lié à ce compte.</string>
+    <string name="account_deletion_profiles">Profils locaux à supprimer :</string>
+    <string name="account_deletion_retention_warning">Les activités Strava ne sont pas supprimées. Les sauvegardes, journaux et analyses déjà collectées peuvent avoir d\'autres durées de conservation.</string>
+    <string name="account_deletion_understand">Je comprends que cette suppression est définitive.</string>
+    <string name="account_deletion_finish_workout">Termine ton entraînement avant de gérer la suppression du compte.</string>
+    <string name="account_deletion_new_profile">Nouveau profil</string>
+    <string name="account_deletion_identity_unavailable">Impossible de vérifier le compte d\'origine sur cet appareil ; tu ne peux donc pas réessayer. Garde l\'application installée et vérifie le statut plus tard. Un compte anonyme ne peut pas être récupéré si ses identifiants sur l\'appareil sont perdus.</string>
+
     <!-- Training Plan Messages -->
     <string name="training_plan_imported">Plan d\'entraînement importé avec succès !</string>
     <string name="training_plan_import_failed">Échec de l\'importation du plan d\'entraînement. Vérifie le format du fichier.</string>

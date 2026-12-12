@@ -22,6 +22,8 @@ import com.syncrow.ui.workout.WorkoutViewModel
 fun ProfileScreen(viewModel: WorkoutViewModel, onBack: () -> Unit, onNavigateToEditor: () -> Unit) {
   val users by viewModel.allUsers.collectAsState(initial = emptyList())
   val currentUser by viewModel.currentUser.collectAsState()
+  val deletionBusy by viewModel.deletionBusy.collectAsState()
+  val deletionPending by viewModel.deletionPending.collectAsState()
 
   var showAddDialog by remember { mutableStateOf(false) }
 
@@ -35,7 +37,10 @@ fun ProfileScreen(viewModel: WorkoutViewModel, onBack: () -> Unit, onNavigateToE
           }
         },
         actions = {
-          IconButton(onClick = { showAddDialog = true }) {
+          IconButton(
+            onClick = { showAddDialog = true },
+            enabled = !deletionBusy && !deletionPending
+          ) {
             Icon(Icons.Default.Add, contentDescription = stringResource(R.string.cd_add_profile))
           }
         }
@@ -43,6 +48,10 @@ fun ProfileScreen(viewModel: WorkoutViewModel, onBack: () -> Unit, onNavigateToE
     }
   ) { padding ->
     Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+      if (deletionPending) {
+        Text(stringResource(R.string.account_deletion_pending))
+        Spacer(modifier = Modifier.height(8.dp))
+      }
       currentUser?.let { user ->
         Text(
           stringResource(R.string.label_active_profile),
