@@ -252,4 +252,8 @@
     <string name="analytics_detail">Solo modelos, versión de la app, país y tipo de teléfono. Desactivado por defecto.</string>
     <string name="analytics_yes">Compartir</string>
     <string name="analytics_no">No, gracias</string>
+    <string name="cd_sync_now">Sincronizar ahora</string>
+    <string name="sync_now_off">La sincronización en la nube está desactivada para este perfil. Actívala en el perfil.</string>
+    <string name="sync_now_done">Sincronizado con la nube.</string>
+    <string name="sync_now_failed">Error al sincronizar. Revisa tu conexión y la cuenta de Google vinculada.</string>
 </resources>

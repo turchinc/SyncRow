@@ -507,6 +507,23 @@ class WorkoutViewModel(
     }
   }
 
+  // Manual sync: restore first, then upload, under the profile's own cloud identity.
+  fun syncNow() {
+    viewModelScope.launch {
+      val user = _currentUser.value ?: return@launch
+      if (!user.cloudSyncEnabled) {
+        _toastEvent.emit(ToastEvent.Resource(R.string.sync_now_off))
+        return@launch
+      }
+      _toastEvent.emit(ToastEvent.Resource(R.string.cloud_checking_data))
+      val ok = cloudSyncManager.updateSyncStatus(user)
+      _currentUser.value = userDao.getUserById(user.id)
+      _toastEvent.emit(
+        ToastEvent.Resource(if (ok) R.string.sync_now_done else R.string.sync_now_failed)
+      )
+    }
+  }
+
   private suspend fun restoreFromCloud(user: User): Boolean {
     _toastEvent.emit(ToastEvent.Resource(R.string.cloud_checking_data))
     val success = cloudSyncManager.pullAndRestoreData(user)

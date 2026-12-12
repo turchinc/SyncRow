@@ -59,6 +59,11 @@ fun HistoryScreen(
           }
         },
         actions = {
+          if (!isSelectionMode) {
+            IconButton(onClick = { viewModel.syncNow() }) {
+              Icon(Icons.Default.Sync, contentDescription = stringResource(R.string.cd_sync_now))
+            }
+          }
           if (isSelectionMode) {
             IconButton(
               onClick = {

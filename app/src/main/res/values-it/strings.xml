@@ -252,4 +252,8 @@
     <string name="analytics_detail">Solo modelli, versione dell\'app, paese e tipo di telefono. Disattivato per impostazione predefinita.</string>
     <string name="analytics_yes">Condividi</string>
     <string name="analytics_no">No, grazie</string>
+    <string name="cd_sync_now">Sincronizza ora</string>
+    <string name="sync_now_off">La sincronizzazione cloud è disattivata per questo profilo. Attivala nel profilo.</string>
+    <string name="sync_now_done">Sincronizzato con il cloud.</string>
+    <string name="sync_now_failed">Sincronizzazione non riuscita. Controlla la connessione e l\'account Google collegato.</string>
 </resources>
