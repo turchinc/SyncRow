@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.firebase.auth.FirebaseAuth
+import com.syncrow.data.api.AccountDeletionApi
+import com.syncrow.data.api.AccountDeletionRequest
+import com.syncrow.data.api.AccountDeletionResponse
 import com.syncrow.data.db.SyncRowDatabase
 import com.syncrow.data.db.TrainingPlan
 import com.syncrow.data.db.User
@@ -21,6 +25,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import retrofit2.Response
 
 @RunWith(AndroidJUnit4::class)
 class AccountDeletionLocalCleanupTest {
@@ -108,6 +113,49 @@ class AccountDeletionLocalCleanupTest {
       assertNotNull(db.userDao().getUserById(userId))
     } finally {
       journal.clear("uid")
+      check(directory.delete())
+    }
+  }
+
+  @Test
+  fun completedRemoteDeletionResumesCleanupWithoutAnIdentity() = runBlocking {
+    val userId = db.userDao().insertUser(User(name = "First", firebaseUid = "uid"))
+    val directory = File(context.cacheDir, "deletion-resume-${UUID.randomUUID()}")
+    check(directory.mkdir())
+    val journal = AccountDeletionJournal(directory)
+    journal.begin("uid", listOf(userId))
+    val api =
+      object : AccountDeletionApi {
+        override suspend fun delete(
+          url: String,
+          authorization: String,
+          request: AccountDeletionRequest
+        ): Response<AccountDeletionResponse> = error("Unexpected deletion request")
+
+        override suspend fun status(
+          url: String,
+          authorization: String
+        ): Response<AccountDeletionResponse> = Response.success(AccountDeletionResponse("complete"))
+      }
+    val manager =
+      CloudSyncManager(db.userDao(), db.workoutDao(), db.trainingDao(), db.splitDao(), journal)
+    val orchestrator =
+      AccountDeletionOrchestrator(
+        FirebaseAuth.getInstance(),
+        db,
+        manager,
+        AccountDeletionClient("https://example.com/delete", api, journal),
+        journal,
+        AccountDeletionLocalCleanup(db, prefs)
+      )
+    var callbackIds: List<Long>? = null
+    try {
+      val result = orchestrator.resume { callbackIds = it }
+      assertEquals(AccountDeletionOrchestrator.Result.COMPLETE, result)
+      assertEquals(listOf(userId), callbackIds)
+      assertNull(db.userDao().getUserById(userId))
+      assertNull(journal.load())
+    } finally {
       check(directory.delete())
     }
   }
