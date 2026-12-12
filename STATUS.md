@@ -92,6 +92,7 @@ This document provides a detailed checklist of the project's status, broken down
 - [x] **Recovery release v0.9.6**
   - [x] Deleting a plan archives a full snapshot locally (DB v16, `archived_training_plans`) instead of losing it; restore never re-imports archived cloud plans (tombstone), and changed cloud versions are archived rather than re-imported.
   - [x] "Recently removed plans" dialog restores archived plans.
+  - [x] "Remove duplicate plans" cleanup; delete profile; per-profile Google identity with linked-account display.
   - Known gap: tombstones are local only; cloud copies remain while production Firestore rules are read-only.
 - [x] **Real-time Coaching**
   - [x] New "Do Workout" dashboard for executing training plans.
@@ -120,9 +121,12 @@ This document provides a detailed checklist of the project's status, broken down
 - [ ] Additional training log integrations
   - [ ] Google fit integration see `docs/Google-fit.md
   - [ ] Garmin Connect integration
-## Cloud identity and deletion (v0.9.6, in progress)
+## Cloud identity and deletion (v0.9.6, released on GitHub)
 - Profile delete (local, with JSON backup) and per-profile Google identity: a profile never syncs under another profile's login; restore always runs before upload.
 - Profile editor shows the linked Google account and Strava athlete (local only).
 - Client-side cloud account deletion (Spark plan, no Cloud Functions): workouts, plans, user doc, then the Firebase user, with Google re-authentication.
 - Firestore rules: read own data, delete own users/{uid}/**, no client create/update.
-- Pending: static Firebase Hosting deletion page (needs a registered Firebase web app config) and a disposable-account end-to-end test.
+- Web deletion page and privacy policy are live on Firebase Hosting: https://syncrow.ing/delete-account.html and https://syncrow.ing/privacy.html
+- v0.9.6 still ships Firebase Analytics and Firebase App Check (Play Integrity); no advertising SDKs. Removal of Analytics is tracked in a separate PR. Not published on Google Play (AAB job disabled).
+- **Cloud backup of new data is paused** while production rules deny client writes. Next: a safe write policy (own `users/{uid}` only, field validation, size cap), emulator-tested, then an app update.
+- Open: end-to-end web deletion test with a disposable account.

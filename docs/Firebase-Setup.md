@@ -17,19 +17,13 @@ When creating your Firebase project:
 
 ### Security Rules
 
-The `firestore.rules` file enforces strict data privacy:
+The production `firestore.rules` (deployed to `syncrowing-7d92f`) are deliberately narrow:
 
-```
-- Users can only access their own data
-- Authentication is required for all operations
-- Security rules enforce `request.auth.uid == userId`
-```
+- A signed-in user can **read** and **delete** only their own `users/{uid}` document and its `workouts` and `training_plans` subcollections (`request.auth.uid == uid`).
+- Clients cannot **create or update** documents, so **cloud backup of new data is paused**. This also means no client can recreate deleted data.
+- Everything else is denied.
 
-Deploy security rules with:
-
-```bash
-firebase deploy --only firestore:rules
-```
+Deploy with the Firebase CLI (`firebase deploy --only firestore:rules`) or the firebaserules REST API. Test rule changes in the Firestore emulator first and keep the previous ruleset ID for rollback.
 
 ### Data Structure
 
@@ -40,6 +34,18 @@ All Firestore documents include a `syncVersion` field for schema versioning:
 - **Training Plans**: Custom workout plans with blocks and segments
 
 The app uses safe parsing with default values when restoring data to handle older schema versions gracefully.
+
+## Per-profile identity
+
+Each profile has its own Firebase identity (its own Google account). The app refuses to sync, restore or write a profile under another profile's login; enabling Cloud sync on a profile without its own account opens the Google chooser. Restore always runs before any upload. Profiles that used to share one login see the chooser once and should pick a different Google account each; no data is moved.
+
+## Account deletion (free Spark plan, no backend)
+
+- **In the app**: profile editor, "Delete cloud account". The user re-authenticates with Google, then the app deletes `workouts`, `training_plans` and the `users/{uid}` document, then the Firebase Auth user. Local data is kept.
+- **On the web**: https://syncrow.ing/delete-account.html (Firebase JS SDK, Google sign-in, same order). Sources are in `web/public/`; deploy via Firebase Hosting (`firebase.json`).
+- Documents are deleted before the Auth user, so a failed run is simply retried while the user still exists.
+- Authorized domains must include `syncrowing-7d92f.web.app`; the Google sign-in provider must be enabled.
+- Cloud Functions, Eventarc, Scheduler or a second database are not used and are not needed.
 
 ## Anonymous vs Google Auth
 
