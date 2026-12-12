@@ -66,7 +66,12 @@ class AccountDeletionOrchestrator(
           user.getIdToken(true).await().token
             ?: throw IOException("Could not obtain an identity token")
         check(auth.currentUser?.uid == confirmedUid) { "The signed-in account changed" }
-        client.start(confirmedUid, confirmedProfileIds, token)
+        check(
+          client.start(confirmedUid, confirmedProfileIds, token) ==
+            AccountDeletionClient.Status.COMPLETE
+        ) {
+          "Account deletion has not completed"
+        }
         finish(checkNotNull(journal.load()), onLocalCleanup)
       }
     }
