@@ -252,4 +252,8 @@
     <string name="analytics_detail">Models, app version, country and phone type only. Off by default.</string>
     <string name="analytics_yes">Share</string>
     <string name="analytics_no">No thanks</string>
+    <string name="cd_sync_now">Sync now</string>
+    <string name="sync_now_off">Cloud sync is off for this profile. Turn it on in the profile.</string>
+    <string name="sync_now_done">Synced with the cloud.</string>
+    <string name="sync_now_failed">Sync failed. Check your connection and the linked Google account.</string>
 </resources>
