@@ -1,18 +1,78 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Production policy: owners may read and delete their own data (account deletion runs in the
-    // client). Nothing can be created or updated, so deleted data cannot be recreated by any
-    // client, old or new. Everything else is denied by default.
+    // Policy: an authenticated user may read, create, update and delete only their own
+    // users/{uid} tree (profile, workouts, training plans). Writes are validated for field names,
+    // types and sizes so malformed or oversized data is rejected. Everything else is denied.
+    // The shipped 0.9.x client writes with set(..., merge), so create and update share the same
+    // validation, which is evaluated on the resulting document.
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    function maybeString(d, k, max) {
+      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= max);
+    }
+    function maybeNumber(d, k) {
+      return !(k in d) || d[k] == null || d[k] is number;
+    }
+    function maybeBool(d, k) {
+      return !(k in d) || d[k] == null || d[k] is bool;
+    }
+    function validVersion(d) {
+      return d.syncVersion is int && d.syncVersion >= 1 && d.syncVersion <= 9;
+    }
+
+    function validProfile(d) {
+      return d.keys().hasOnly(['syncVersion', 'name', 'weightKg', 'heightCm', 'age', 'gender',
+          'languageCode', 'themeMode', 'autoUploadToStrava', 'lastUpdated']) &&
+        validVersion(d) &&
+        maybeString(d, 'name', 200) && maybeString(d, 'gender', 50) &&
+        maybeString(d, 'languageCode', 20) && maybeString(d, 'themeMode', 20) &&
+        maybeNumber(d, 'weightKg') && maybeNumber(d, 'heightCm') && maybeNumber(d, 'age') &&
+        maybeNumber(d, 'lastUpdated') && maybeBool(d, 'autoUploadToStrava');
+    }
+
+    function validWorkout(d, id) {
+      return d.keys().hasOnly(['syncVersion', 'globalId', 'startTime', 'endTime',
+          'totalDistanceMeters', 'totalSeconds', 'avgPower', 'avgHeartRate', 'activityType',
+          'notes', 'splits']) &&
+        validVersion(d) &&
+        d.globalId is string && d.globalId == id &&
+        d.startTime is number &&
+        maybeNumber(d, 'endTime') && maybeNumber(d, 'totalDistanceMeters') &&
+        maybeNumber(d, 'totalSeconds') && maybeNumber(d, 'avgPower') &&
+        maybeNumber(d, 'avgHeartRate') &&
+        maybeString(d, 'activityType', 50) && maybeString(d, 'notes', 10000) &&
+        (!('splits' in d) || (d.splits is list && d.splits.size() <= 3000));
+    }
+
+    function validPlan(d, id) {
+      return d.keys().hasOnly(['syncVersion', 'globalId', 'name', 'description', 'difficulty',
+          'intensity', 'isFavorite', 'activityType', 'createdAt', 'lastUpdated', 'blocks']) &&
+        validVersion(d) &&
+        d.globalId is string && d.globalId == id &&
+        maybeString(d, 'name', 200) && maybeString(d, 'description', 5000) &&
+        maybeString(d, 'difficulty', 50) && maybeString(d, 'intensity', 50) &&
+        maybeString(d, 'activityType', 50) &&
+        maybeBool(d, 'isFavorite') && maybeNumber(d, 'createdAt') && maybeNumber(d, 'lastUpdated') &&
+        (!('blocks' in d) || (d.blocks is list && d.blocks.size() <= 200));
+    }
+
     match /users/{userId} {
-      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validProfile(request.resource.data);
 
       match /workouts/{workoutId} {
-        allow read, delete: if request.auth != null && request.auth.uid == userId;
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && workoutId.size() <= 128 &&
+          validWorkout(request.resource.data, workoutId);
       }
 
       match /training_plans/{planId} {
-        allow read, delete: if request.auth != null && request.auth.uid == userId;
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && planId.size() <= 128 &&
+          validPlan(request.resource.data, planId);
       }
     }
   }
