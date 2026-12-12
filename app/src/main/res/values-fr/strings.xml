@@ -227,4 +227,11 @@
 
     <!-- Split Messages -->
     <string name="split_recorded">Split %1$d : %2$d m en %3$s (%4$s/500m)</string>
+    <string name="profile_delete_title">Supprimer le profil</string>
+    <string name="profile_delete_intro">Supprime « %1$s » et tous ses entraînements, splits et records de cet appareil. Les autres profils et les plans d\'entraînement ne sont pas touchés.</string>
+    <string name="profile_delete_warning">Supprimer « %1$s » de cet appareil ? Une sauvegarde JSON du profil et de ses entraînements est enregistrée avant. Les données cloud ne sont pas supprimées.</string>
+    <string name="profile_delete_understand">Je sais que tu ne pourras pas annuler dans l\'appli</string>
+    <string name="profile_delete_button">Supprimer le profil</string>
+    <string name="profile_deleted">Profil supprimé. Sauvegarde enregistrée : %1$s</string>
+    <string name="profile_delete_failed">Le profil n\'a pas pu être supprimé. Rien n\'a été retiré.</string>
 </resources>

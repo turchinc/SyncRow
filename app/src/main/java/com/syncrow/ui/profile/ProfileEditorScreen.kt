@@ -59,6 +59,44 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
 
   var expandedLang by remember { mutableStateOf(false) }
   var expandedTheme by remember { mutableStateOf(false) }
+  var showDeleteProfile by remember { mutableStateOf(false) }
+  var deleteConfirmed by remember(showDeleteProfile) { mutableStateOf(false) }
+
+  if (showDeleteProfile) {
+    AlertDialog(
+      onDismissRequest = { showDeleteProfile = false },
+      title = { Text(stringResource(R.string.profile_delete_title)) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(stringResource(R.string.profile_delete_warning, currentUser.name))
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable { deleteConfirmed = !deleteConfirmed }
+          ) {
+            Checkbox(checked = deleteConfirmed, onCheckedChange = null)
+            Text(stringResource(R.string.profile_delete_understand))
+          }
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            showDeleteProfile = false
+            viewModel.deleteCurrentProfile()
+          },
+          enabled = deleteConfirmed,
+          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+        ) {
+          Text(stringResource(R.string.profile_delete_button))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showDeleteProfile = false }) {
+          Text(stringResource(R.string.btn_cancel))
+        }
+      }
+    )
+  }
 
   val googleSignInLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -453,6 +491,22 @@ fun ProfileEditorScreen(viewModel: WorkoutViewModel, onBack: () -> Unit) {
           Spacer(modifier = Modifier.width(8.dp))
           Text(stringResource(R.string.btn_disconnect_strava))
         }
+      }
+
+      HorizontalDivider()
+
+      Text(
+        stringResource(R.string.profile_delete_title),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.error
+      )
+      Text(stringResource(R.string.profile_delete_intro, currentUser.name))
+      OutlinedButton(
+        onClick = { showDeleteProfile = true },
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+      ) {
+        Text(stringResource(R.string.profile_delete_button))
       }
 
       HorizontalDivider()

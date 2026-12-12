@@ -227,4 +227,11 @@
 
     <!-- Split Messages -->
     <string name="split_recorded">Split %1$d: %2$d m in %3$s (%4$s/500m)</string>
+    <string name="profile_delete_title">Profil löschen</string>
+    <string name="profile_delete_intro">"%1$s" und alle zugehörigen Workouts, Splits und Bestzeiten von diesem Gerät löschen. Andere Profile und Trainingspläne bleiben unberührt.</string>
+    <string name="profile_delete_warning">"%1$s" von diesem Gerät löschen? Vorher wird eine JSON-Sicherung des Profils und seiner Workouts gespeichert. Cloud-Daten werden nicht gelöscht.</string>
+    <string name="profile_delete_understand">Ich weiß, dass sich das in der App nicht rückgängig machen lässt</string>
+    <string name="profile_delete_button">Profil löschen</string>
+    <string name="profile_deleted">Profil gelöscht. Sicherung gespeichert: %1$s</string>
+    <string name="profile_delete_failed">Das Profil konnte nicht gelöscht werden. Es wurde nichts entfernt.</string>
 </resources>

@@ -437,6 +437,47 @@ class WorkoutViewModel(
     viewModelScope.launch { userDao.insertUser(User(name = name)) }
   }
 
+  // Deletes only this profile (workouts, splits, metrics and bests cascade); a JSON backup is
+  // written first and the backup must succeed before anything is removed.
+  fun deleteCurrentProfile() {
+    val user = _currentUser.value ?: return
+    viewModelScope.launch {
+      try {
+        val workouts = workoutDao.getWorkoutsForUser(user.id).first()
+        val backup =
+          mapOf(
+            "exportedAt" to System.currentTimeMillis(),
+            "user" to
+              user.copy(stravaToken = null, stravaRefreshToken = null, stravaTokenExpiresAt = null),
+            "workouts" to
+              workouts.map { w ->
+                mapOf("workout" to w, "splits" to splitDao.getSplitsForWorkoutSync(w.id))
+              }
+          )
+        val dir = getApplication<Application>().let { it.getExternalFilesDir(null) ?: it.filesDir }
+        val file = java.io.File(dir, "profile-backup-${user.id}-${System.currentTimeMillis()}.json")
+        file.writeText(com.google.gson.Gson().toJson(backup))
+        check(file.length() > 0)
+
+        userDao.deleteUser(user)
+        prefs.edit {
+          remove("$KEY_ROWER_PREFIX${user.id}")
+          remove("$KEY_HRM_PREFIX${user.id}")
+        }
+        val remaining = userDao.getAllUsers().first()
+        val next =
+          remaining.firstOrNull() ?: userDao.getUserById(userDao.insertUser(User(name = "Chris")))
+        setCurrentUserInternal(next)
+        _toastEvent.emit(ToastEvent.Resource(R.string.profile_deleted, listOf(file.name)))
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e("WorkoutViewModel", "Failed to delete profile", e)
+        _toastEvent.emit(ToastEvent.Resource(R.string.profile_delete_failed))
+      }
+    }
+  }
+
   fun updateCurrentUser(user: User) {
     val oldSyncEnabled = _currentUser.value?.cloudSyncEnabled ?: false
     viewModelScope.launch {

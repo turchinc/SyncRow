@@ -227,4 +227,11 @@
 
     <!-- Split Messages -->
     <string name="split_recorded">Split %1$d: %2$d m en %3$s (%4$s/500m)</string>
+    <string name="profile_delete_title">Eliminar perfil</string>
+    <string name="profile_delete_intro">Elimina "%1$s" y todos sus entrenamientos, parciales y mejores marcas de este dispositivo. Los demás perfiles y planes de entrenamiento no se tocan.</string>
+    <string name="profile_delete_warning">¿Eliminar "%1$s" de este dispositivo? Antes se guarda una copia JSON del perfil y sus entrenamientos. Los datos de la nube no se eliminan.</string>
+    <string name="profile_delete_understand">Sé que no podrás deshacerlo en la app</string>
+    <string name="profile_delete_button">Eliminar perfil</string>
+    <string name="profile_deleted">Perfil eliminado. Copia guardada: %1$s</string>
+    <string name="profile_delete_failed">No se pudo eliminar el perfil. No se quitó nada.</string>
 </resources>

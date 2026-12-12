@@ -227,4 +227,11 @@
 
     <!-- Split Messages -->
     <string name="split_recorded">Split %1$d: %2$d m in %3$s (%4$s/500m)</string>
+    <string name="profile_delete_title">Delete profile</string>
+    <string name="profile_delete_intro">Delete "%1$s" and all of its workouts, splits and personal bests from this device. Other profiles and training plans are not touched.</string>
+    <string name="profile_delete_warning">Delete "%1$s" from this device? A JSON backup of the profile and its workouts is saved first. Cloud data is not deleted.</string>
+    <string name="profile_delete_understand">I understand this cannot be undone in the app</string>
+    <string name="profile_delete_button">Delete profile</string>
+    <string name="profile_deleted">Profile deleted. Backup saved: %1$s</string>
+    <string name="profile_delete_failed">Profile could not be deleted. Nothing was removed.</string>
 </resources>
