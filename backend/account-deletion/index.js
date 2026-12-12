@@ -8,6 +8,7 @@ const { createAccountDeleter } = require("./delete-account");
 const { createHandler } = require("./handler");
 const { createIdentityVerifier } = require("./verify-identity");
 const { createWorker } = require("./worker");
+const { createSweep } = require("./sweep");
 const { createStatusReader } = require("./receipt");
 
 const { FIREBASE_PROJECT_ID, RATE_LIMIT_PROJECT_ID, RATE_LIMIT_DATABASE_ID } = process.env;
@@ -27,3 +28,4 @@ http("deleteAccount", createHandler({
   verifyIdToken, deleteAccount, getDeletionStatus: createStatusReader(userDb)
 }));
 cloudEvent("processDeletion", createWorker({ userDb, deleteAccount }));
+cloudEvent("sweepDeletions", createSweep({ userDb, deleteAccount }));

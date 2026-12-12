@@ -40,6 +40,15 @@ Before any deployment, all of the following must be verified:
   retries enabled. Confirm the trigger location, service-account permissions,
   cross-project database access, event format and actual retries in isolated
   test projects. Restrict worker invocation to the Eventarc identity.
+- Event delivery retries are finite. Deploy `sweepDeletions` as a separate
+  Pub/Sub CloudEvent function and schedule periodic messages with Cloud
+  Scheduler so stranded `in_progress` markers are retried beyond that window.
+  Restrict topic publishing and function invocation to their dedicated
+  scheduler and Eventarc identities; enable delivery retries and alert on
+  sweep failures and aging in-progress markers. The sweep scans all pending
+  markers in document-ID order and reports failures after attempting each;
+  size its timeout and monitor backlog so it can finish. Test delivery and
+  recovery with disposable accounts in an isolated project.
 - Supply `FIREBASE_PROJECT_ID`, `RATE_LIMIT_PROJECT_ID` and
   `RATE_LIMIT_DATABASE_ID`. Use a dedicated least-privilege service identity for
   the Firebase identity and both databases.
@@ -50,7 +59,11 @@ Before any deployment, all of the following must be verified:
   identities cannot be recovered in a browser after their device credentials are
   lost.
 - Protect the public receipt-status endpoint against abusive request volume
-  without logging the receipt.
+  without logging the receipt or authorization headers, including in proxy,
+  request and error logs.
+- Verify runtime request and worker execution bounds and concurrency against
+  the two-hour lock retention: a stale in-flight operation must not outlive
+  the locks or delete data for a subsequently recreated identity.
 - Verify provider retention, backups, logs, historical analytics, and the final
   privacy wording. Deletion of live app records does not establish deletion of
   provider backups or Strava activities.

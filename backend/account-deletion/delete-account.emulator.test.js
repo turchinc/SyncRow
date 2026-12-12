@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const { createAccountDeleter } = require("./delete-account");
 const { createWorker } = require("./worker");
+const { createSweep } = require("./sweep");
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 
@@ -88,6 +89,36 @@ test("concurrent requests cannot replace another deletion receipt",
         userDb.collection("account_deletion_receipts").doc(hash).get()));
       assert.equal(stored.filter((snapshot) => snapshot.exists).length, 1);
       assert.equal(stored.find((snapshot) => snapshot.exists).id, marker.get("receiptHash"));
+    } finally {
+      await deleteApp(app);
+    }
+  }
+);
+
+test("scheduled sweep finds and completes an interrupted deletion",
+  { skip: !host }, async () => {
+    assert.match(host, /^127\.0\.0\.1:\d+$/);
+    const { initializeApp, deleteApp } = require("firebase-admin/app");
+    const { getFirestore } = require("firebase-admin/firestore");
+    const app = initializeApp({ projectId: "demo-syncrow-deletion" }, "deletion-sweep");
+    const userDb = getFirestore(app);
+    const rateDb = getFirestore(app, "sweep-rates");
+    const uid = "sweep-user";
+    const receiptHash = "9".repeat(64);
+    let attempts = 0;
+    try {
+      await userDb.collection("users").doc(uid).set({ name: "test" });
+      const deleteAccount = createAccountDeleter({
+        userDb, rateDb, auth: { deleteUser: async () => {
+          if (++attempts === 1) throw new Error("temporary failure");
+        } }
+      });
+      await assert.rejects(deleteAccount(uid, { receiptHash }));
+      await createSweep({ userDb, deleteAccount })({
+        type: "google.cloud.pubsub.topic.v1.messagePublished"
+      });
+      assert.equal((await userDb.collection("account_deletions").doc(uid).get()).get("state"), "complete");
+      assert.equal((await userDb.collection("account_deletion_receipts").doc(receiptHash).get()).get("state"), "complete");
     } finally {
       await deleteApp(app);
     }
