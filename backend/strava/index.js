@@ -5,8 +5,8 @@ const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getAppCheck } = require("firebase-admin/app-check");
 const { getFirestore } = require("firebase-admin/firestore");
-const { createHash } = require("node:crypto");
 const { createHandler, createIdentityVerifier } = require("./handler");
+const { createRateLimiter } = require("./rate-limit");
 
 const {
   FIREBASE_PROJECT_ID, FIREBASE_APP_ID, RATE_LIMIT_PROJECT_ID, RATE_LIMIT_DATABASE_ID,
@@ -22,25 +22,9 @@ const auth = getAuth(app);
 const appCheck = getAppCheck(app);
 const rateLimitApp = initializeApp({ projectId: RATE_LIMIT_PROJECT_ID }, "rate-limits");
 const db = getFirestore(rateLimitApp, RATE_LIMIT_DATABASE_ID);
-const rateLimits = db.collection("strava_auth_rate_limits");
 
 const verifyIdentity = createIdentityVerifier({ auth, appCheck, expectedAppId: FIREBASE_APP_ID });
-
-async function limit(uid) {
-  const hour = Math.floor(Date.now() / 3600000);
-  const userHash = createHash("sha256").update(uid).digest("hex");
-  const user = rateLimits.doc(`user_${userHash}`);
-  const global = rateLimits.doc("global");
-  return db.runTransaction(async (tx) => {
-    const [userSnapshot, globalSnapshot] = await Promise.all([tx.get(user), tx.get(global)]);
-    const userCount = userSnapshot.get("hour") === hour ? userSnapshot.get("count") : 0;
-    const globalCount = globalSnapshot.get("hour") === hour ? globalSnapshot.get("count") : 0;
-    if (userCount >= 30 || globalCount >= 1000) return false;
-    tx.set(user, { hour, count: userCount + 1 });
-    tx.set(global, { hour, count: globalCount + 1 });
-    return true;
-  });
-}
+const limit = createRateLimiter(db);
 
 async function exchange(grantType, token) {
   const body = new URLSearchParams({

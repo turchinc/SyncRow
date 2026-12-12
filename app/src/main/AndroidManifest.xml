@@ -21,6 +21,9 @@
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.SyncRow">
+        <meta-data
+            android:name="firebase_analytics_collection_deactivated"
+            android:value="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

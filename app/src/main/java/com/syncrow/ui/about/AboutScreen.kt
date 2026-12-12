@@ -1,7 +1,9 @@
 package com.syncrow.ui.about
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +31,7 @@ fun AboutScreen(onBack: () -> Unit) {
   val context = LocalContext.current
   val homepageUrl = "https://syncrow.ing"
   val githubUrl = "https://github.com/turchinc/syncrow"
+  val privacyUrl = "https://syncrow.ing/privacy.html"
 
   Scaffold(
     topBar = {
@@ -102,6 +105,26 @@ fun AboutScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxWidth()
       ) {
         Text(stringResource(R.string.btn_visit_github))
+      }
+
+      Spacer(modifier = Modifier.height(16.dp))
+
+      OutlinedButton(
+        onClick = {
+          val language = context.resources.configuration.locales[0].language
+          val uri =
+            Uri.parse(
+              "$privacyUrl#${language.takeIf { it in listOf("en", "fr", "de", "es", "it") } ?: "en"}"
+            )
+          try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+          } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.privacy_no_browser, Toast.LENGTH_LONG).show()
+          }
+        },
+        modifier = Modifier.fillMaxWidth()
+      ) {
+        Text(stringResource(R.string.btn_privacy_policy))
       }
 
       Spacer(modifier = Modifier.height(32.dp))

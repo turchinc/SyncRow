@@ -1,4 +1,6 @@
 <resources>
+    <string name="btn_privacy_policy">Informativa sulla privacy</string>
+    <string name="privacy_no_browser">Impossibile aprire l’informativa sulla privacy. Visita https://syncrow.ing/privacy.html in un browser.</string>
     <string name="app_name">SyncRow</string>
     <string name="btn_just_row">REMA</string>
     <string name="btn_history">CRONOLOGIA</string>

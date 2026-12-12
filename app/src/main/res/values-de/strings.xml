@@ -1,4 +1,6 @@
 <resources>
+    <string name="btn_privacy_policy">Datenschutzerklärung</string>
+    <string name="privacy_no_browser">Die Datenschutzerklärung konnte nicht geöffnet werden. Öffne https://syncrow.ing/privacy.html in einem Browser.</string>
     <string name="app_name">SyncRow</string>
     <string name="btn_just_row">EINFACH RUDERN</string>
     <string name="btn_history">TRAININGSLOG</string>
