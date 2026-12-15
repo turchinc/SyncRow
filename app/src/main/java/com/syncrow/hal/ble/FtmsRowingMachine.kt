@@ -7,6 +7,7 @@ import com.polidea.rxandroidble3.scan.ScanFilter
 import com.polidea.rxandroidble3.scan.ScanSettings
 import com.syncrow.hal.IRowingMachine
 import com.syncrow.hal.RowerMetrics
+import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Observable
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -16,18 +17,9 @@ import kotlinx.coroutines.rx3.asFlow
 
 class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
 
-  companion object {
-    // Concept2 wattage calculation constants
-    private const val CONCEPT2_WATTS_CONSTANT = 2.80
-    private const val METERS_PER_SPLIT = 500.0
-  }
-
   private val FTMS_SERVICE_UUID = UUID.fromString("00001826-0000-1000-8000-00805f9b34fb")
   private val ROWER_DATA_CHAR_UUID = UUID.fromString("00002ad1-0000-1000-8000-00805f9b34fb")
   private val CONTROL_POINT_CHAR_UUID = UUID.fromString("00002ad9-0000-1000-8000-00805f9b34fb")
-
-  // State persistence
-  private var lastMetrics = RowerMetrics(0, 0, 0, 0, 0)
 
   /**
    * If true, wattage is calculated using the Concept2-standard physics formula from pace. If false,
@@ -41,46 +33,63 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
       scanFilter.setDeviceAddress(targetAddress)
     }
 
-    return rxBleClient
-      .scanBleDevices(
-        ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
-        scanFilter.build()
-      )
-      .filter { result ->
-        if (targetAddress != null) return@filter true
-        val name = result.bleDevice.name ?: ""
-        val hasFtms =
-          result.scanRecord.serviceUuids?.contains(android.os.ParcelUuid(FTMS_SERVICE_UUID))
-            ?: false
-        name.startsWith("FS-", ignoreCase = true) ||
-          name.contains("Styrke", ignoreCase = true) ||
-          name.contains("Skandika", ignoreCase = true) ||
-          hasFtms
+    val notifications =
+      rxBleClient
+        .scanBleDevices(
+          ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+          scanFilter.build()
+        )
+        .filter { result ->
+          if (targetAddress != null) return@filter true
+          val name = result.bleDevice.name ?: ""
+          val hasFtms =
+            result.scanRecord.serviceUuids?.contains(android.os.ParcelUuid(FTMS_SERVICE_UUID))
+              ?: false
+          name.startsWith("FS-", ignoreCase = true) ||
+            name.contains("Styrke", ignoreCase = true) ||
+            name.contains("Skandika", ignoreCase = true) ||
+            hasFtms
+        }
+        .firstElement()
+        .toObservable()
+        .flatMap { scanResult ->
+          Log.d("FtmsRower", "Connecting to Rower: ${scanResult.bleDevice.macAddress}")
+          Observable.timer(1000, TimeUnit.MILLISECONDS)
+            .flatMap { scanResult.bleDevice.establishConnection(false) }
+            .retry(3)
+        }
+        .flatMap { connection ->
+          setupFtmsHandshake(connection).andThen(Observable.just(connection))
+        }
+        .flatMap { connection -> connection.setupNotification(ROWER_DATA_CHAR_UUID) }
+        .flatMap { it }
+
+    return Observable.defer {
+        val parser = FtmsRowerDataParser()
+        notifications.map { bytes -> parser.parse(bytes, useConcept2Watts) }
       }
-      .firstElement()
-      .toObservable()
-      .flatMap { scanResult ->
-        Log.d("FtmsRower", "Connecting to Rower: ${scanResult.bleDevice.macAddress}")
-        Observable.timer(1000, TimeUnit.MILLISECONDS)
-          .flatMap { scanResult.bleDevice.establishConnection(false) }
-          .retry(3)
-      }
-      .flatMap { connection -> setupFtmsHandshake(connection).andThen(Observable.just(connection)) }
-      .flatMap { connection -> connection.setupNotification(ROWER_DATA_CHAR_UUID) }
-      .flatMap { it }
-      .map { bytes -> parseRowerData(bytes) }
-      .onErrorResumeNext { Observable.empty() }
       .asFlow()
   }
 
-  private fun setupFtmsHandshake(
-    connection: RxBleConnection
-  ): io.reactivex.rxjava3.core.Completable {
+  private fun setupFtmsHandshake(connection: RxBleConnection): Completable {
     return connection
       .writeCharacteristic(CONTROL_POINT_CHAR_UUID, byteArrayOf(0x00))
       .flatMap { connection.writeCharacteristic(CONTROL_POINT_CHAR_UUID, byteArrayOf(0x07)) }
       .ignoreElement()
+      .onErrorComplete { error ->
+        Log.w("FtmsRower", "Control point handshake skipped: ${error.message}")
+        true
+      }
   }
+}
+
+internal class FtmsRowerDataParser {
+  private companion object {
+    const val CONCEPT2_WATTS_CONSTANT = 2.80
+    const val METERS_PER_SPLIT = 500.0
+  }
+
+  private var lastMetrics = RowerMetrics(0, 0, 0, 0, 0)
 
   /**
    * Calculates Concept2-standard wattage from pace using the standard physics formula. Formula:
@@ -108,7 +117,7 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
    * Fixed bug: Stroke Rate/Count presence is now correctly checked via the 'More Data' bit (Bit 0).
    * Fixed bug: Offsets are now correctly advanced for all fields, including Average Pace.
    */
-  private fun parseRowerData(bytes: ByteArray): RowerMetrics {
+  fun parse(bytes: ByteArray, useConcept2Watts: Boolean): RowerMetrics {
     if (bytes.size < 2) return lastMetrics
 
     // b5 (Byte 0) - Primary Flags
@@ -124,6 +133,7 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
     var power = lastMetrics.power
     var heartRate = lastMetrics.heartRate
     var paceUpdated = false
+    var idle = false
     var machinePower = 0
 
     try {
@@ -132,8 +142,11 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
       if ((b5 and 0x01) == 0) {
         if (bytes.size >= offset + 3) {
           // Value is stored as x2 (0.5 resolution) per spec.
-          // If this is still too high, some machines might be sending direct SPM.
-          strokeRate = (bytes[offset].toInt() and 0xFF) / 2
+          val rawStrokeRate = bytes[offset].toInt() and 0xFF
+          if (rawStrokeRate != 0xFF) {
+            strokeRate = rawStrokeRate / 2
+            idle = rawStrokeRate == 0
+          }
           // Skip Stroke Count (2 bytes)
           offset += 3
         }
@@ -154,7 +167,7 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
               ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
               ((bytes[offset + 2].toInt() and 0xFF) shl 16)
 
-          distance = rawDistance
+          if (rawDistance != 0xFFFFFF) distance = rawDistance
           offset += 3
         }
       }
@@ -165,8 +178,9 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
         if (bytes.size >= offset + 2) {
           val rawPace =
             (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
-          // Only update pace if the value is valid (0xFFFF indicates invalid/no data)
-          if (rawPace != 0xFFFF) {
+          if (rawPace == 0xFFFF) {
+            idle = true
+          } else {
             pace = rawPace
             paceUpdated = true
           }
@@ -184,12 +198,9 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
       // Presence: Bit 5 of b5
       if ((b5 and 0x20) != 0) {
         if (bytes.size >= offset + 2) {
-          // SINT16 Power
           machinePower = (bytes[offset].toInt() and 0xFF) or (bytes[offset + 1].toInt() shl 8)
-          // Power values are often signed; handle negative if necessary
-          if (machinePower > 32767) machinePower -= 65536
 
-          if (!useConcept2Watts) {
+          if (!useConcept2Watts && machinePower != 0x7FFF) {
             power = machinePower
           }
           offset += 2
@@ -220,7 +231,8 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
       // Presence: Bit 1 of b6
       if ((b6 and 0x02) != 0) {
         if (bytes.size >= offset + 1) {
-          heartRate = bytes[offset].toInt() and 0xFF
+          val rawHeartRate = bytes[offset].toInt() and 0xFF
+          if (rawHeartRate in 1..254) heartRate = rawHeartRate
           offset += 1
         }
       }
@@ -237,14 +249,10 @@ class FtmsRowingMachine(private val rxBleClient: RxBleClient) : IRowingMachine {
         offset += 2
       }
 
-      // Final Power logic:
-      // If using Concept2, calculate from pace.
-      // If NOT using Concept2, we already set power = machinePower above.
-      if (useConcept2Watts && paceUpdated) {
-        power = calculateConcept2Watts(pace)
-      } else if (!useConcept2Watts && machinePower == 0 && paceUpdated) {
-        // Fallback if machine reports 0 watts but we have a pace
-        // This handles cases where machine reports flags but sends 0s
+      if (idle) {
+        pace = 0
+        power = 0
+      } else if (paceUpdated && (useConcept2Watts || machinePower == 0)) {
         power = calculateConcept2Watts(pace)
       }
 
